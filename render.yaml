@@ -1,0 +1,27 @@
+# The free database plan is for trials: Render removes free databases after a limited period.
+# For real use, change it to a paid plan before accepting accounts or payments.
+databases:
+  - name: oncotarget-db
+    plan: free
+    ipAllowList: []
+
+services:
+  - type: web
+    name: oncotarget-ai-api
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ONCOTARGET_ENV
+        value: production
+      - key: ONCOTARGET_TOKEN_SECRET
+        generateValue: true
+      - key: ONCOTARGET_TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oncotarget-db
+          property: connectionString
+      - key: ONCOTARGET_CORS_ORIGINS
+        sync: false

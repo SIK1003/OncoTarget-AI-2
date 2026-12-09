@@ -1,0 +1,34 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      ONCOTARGET_ENV: production
+      ONCOTARGET_DB: /data/oncotarget.db
+    volumes:
+      - oncotarget-data:/data
+    ports:
+      - "8000:8000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  oncotarget-data:

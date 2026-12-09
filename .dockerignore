@@ -1,0 +1,11 @@
+.venv
+venv
+__pycache__
+*.pyc
+.git
+_to_delete
+.env
+.env.*
+data
+web/node_modules
+web/.next
