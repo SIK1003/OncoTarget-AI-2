@@ -1,0 +1,15 @@
+{"id": "dev-01", "text": "Gefitinib is an EGFR inhibitor.", "targets": ["EGFR"], "links": [["gefitinib", "EGFR"]]}
+{"id": "dev-02", "text": "The BRAF inhibitor vemurafenib was active against V600E melanoma.", "targets": ["BRAF"], "links": [["vemurafenib", "BRAF"]]}
+{"id": "dev-03", "text": "Abemaciclib targets CDK4 and CDK6.", "targets": ["CDK4", "CDK6"], "links": [["abemaciclib", "CDK4"], ["abemaciclib", "CDK6"]]}
+{"id": "dev-04", "text": "Midostaurin, a multikinase inhibitor, targets FLT3.", "targets": ["FLT3"], "links": [["midostaurin", "FLT3"]]}
+{"id": "dev-05", "text": "Amplification of MET drives resistance to the EGFR inhibitor erlotinib.", "targets": ["MET", "EGFR"], "links": [["erlotinib", "EGFR"]]}
+{"id": "dev-06", "text": "Imatinib inhibits BCR-ABL1 and KIT.", "targets": ["ABL1", "BCR", "KIT"], "links": [["imatinib", "ABL1"], ["imatinib", "KIT"]]}
+{"id": "dev-07", "text": "ESR1 mutations emerge under aromatase inhibitor therapy.", "targets": ["ESR1"], "links": []}
+{"id": "dev-08", "text": "Selpercatinib is a selective RET inhibitor.", "targets": ["RET"], "links": [["selpercatinib", "RET"]]}
+{"id": "dev-09", "text": "Larotrectinib targets NTRK fusions.", "targets": ["NTRK"], "links": [["larotrectinib", "NTRK"]]}
+{"id": "dev-10", "text": "AR amplification was seen in castration-resistant disease.", "targets": ["AR"], "links": []}
+{"id": "dev-11", "text": "Pembrolizumab blocks PD-1.", "targets": ["PDCD1"], "links": [["pembrolizumab", "PDCD1"]]}
+{"id": "dev-12", "text": "ARID1A and FBXW7 are frequently altered.", "targets": ["ARID1A", "FBXW7"], "links": []}
+{"id": "dev-13", "text": "The patient was negative for BRAF mutation.", "targets": [], "links": []}
+{"id": "dev-14", "text": "Alpelisib, a PI3K inhibitor, was used for PIK3CA-mutated tumors.", "targets": ["PIK3CA"], "links": []}
+{"id": "dev-15", "text": "Everolimus inhibits mTOR.", "targets": ["MTOR"], "links": [["everolimus", "MTOR"]]}

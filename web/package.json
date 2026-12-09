@@ -1,0 +1,31 @@
+{
+  "name": "oncotarget-web",
+  "private": true,
+  "version": "2.2.0",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "predev": "node scripts/viewer-integrity.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/viewer-integrity.mjs",
+    "build": "next build",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "viewer:hash": "node scripts/viewer-integrity.mjs --force",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^15.5.4",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.3"
+  }
+}

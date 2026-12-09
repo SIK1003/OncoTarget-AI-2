@@ -1,0 +1,583 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { ManageAccount } from "@/components/Account";
+import { MoleculeViewer } from "@/components/MoleculeViewer";
+import { apiBase, apiGet, apiPost, authHeaders, saveToken } from "@/lib/api";
+import { SessionBanner, useResearchSession } from "@/lib/session";
+import { Analysis, Finding, pubmedLink, scoreText } from "@/lib/types";
+
+function useStoredAnalysis() {
+  return useResearchSession().analysis;
+}
+
+export function TargetExplorer() {
+  const session = useResearchSession();
+  const analysis = session.analysis;
+  const rows = analysis?.target_ranking || [];
+  const findings = analysis?.scored_findings || [];
+  return (
+    <section className="space-y-4">
+      <h1 className="font-display text-3xl">Target explorer</h1>
+      <SessionBanner state={session} />
+      {session.status === "ready" && rows.length === 0 && (
+        <p className="text-sm text-slate-300">The pipeline returned no ranked targets for this question.</p>
+      )}
+      {rows.map((row) => {
+        const related = findings.filter((finding) =>
+          (finding.targets || []).some((target) => target.toLowerCase() === (row.target || "").toLowerCase()),
+        );
+        return (
+          <article key={row.target} className="rounded-2xl border border-line bg-panel p-4">
+            <h2 className="font-display text-xl">{row.rank ? `#${row.rank} ` : ""}{row.target}</h2>
+            <p className="text-sm">Evidence: {scoreText(row.score_presentation)} · {row.evidence_level || "level unavailable"}</p>
+            {row.ranking_score !== undefined && (
+              <p className="text-sm">Ranking score: {row.ranking_score.toFixed(2)} (average adjusted for the number of papers)</p>
+            )}
+            <p className="mt-2 text-xs text-slate-400">{row.score_presentation?.note}</p>
+            <p className="mt-2 text-sm">Biomarkers: {(row.biomarkers || []).join(", ") || "None explicitly linked."}</p>
+            <div className="mt-2 text-sm">
+              Supporting papers:{" "}
+              {(row.paper_ids || []).length === 0 && "None recorded."}
+              {(row.paper_ids || []).map((pmid) => {
+                const href = pubmedLink(pmid);
+                return href ? (
+                  <a key={pmid} className="mr-3 text-tide underline" href={href} target="_blank" rel="noreferrer">PMID {pmid}</a>
+                ) : (
+                  <span key={pmid} className="mr-3">PMID unavailable</span>
+                );
+              })}
+            </div>
+            {related.map((finding) => (
+              <p key={`${finding.pmid}-${finding.title}`} className="mt-2 text-xs text-slate-400">{finding.title}</p>
+            ))}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+export function BiomarkerExplorer() {
+  const session = useResearchSession();
+  const rows = session.analysis?.biomarkers || [];
+  return (
+    <section className="space-y-4">
+      <h1 className="font-display text-3xl">Biomarker explorer</h1>
+      <SessionBanner state={session} />
+      {session.status === "ready" && rows.length === 0 && (
+        <p className="text-sm text-slate-300">No biomarker could be tied to a target in this result.</p>
+      )}
+      {rows.map((row) => (
+        <article key={row.biomarker} className="rounded-2xl border border-line bg-panel p-4">
+          <h2 className="font-display text-xl">{row.biomarker}</h2>
+          <p className="text-sm">Supporting papers: {row.supporting_papers ?? "unavailable"}</p>
+          <p className="text-sm">Targets: {(row.targets || []).join(", ") || "not linked"}</p>
+          <div className="mt-2 text-sm">
+            {(row.pmids || []).length === 0 && <span>No PMID was stored for this biomarker.</span>}
+            {(row.pmids || []).map((pmid) => {
+              const href = pubmedLink(pmid);
+              return href ? (
+                <a key={pmid} className="mr-3 text-tide underline" href={href} target="_blank" rel="noreferrer">PMID {pmid}</a>
+              ) : null;
+            })}
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+type StructureResponse = {
+  status: string;
+  message: string;
+  identity?: {
+    gene_symbol?: string;
+    protein_name?: string;
+    accession?: string;
+    ensembl_ids?: string[];
+    organism?: string;
+    source_url?: string;
+  };
+  structures?: Array<{
+    pdb_id: string;
+    chain_id?: string;
+    experimental_method?: string;
+    resolution?: number;
+    coverage?: number;
+    unp_start?: number;
+    unp_end?: number;
+    ligands?: Array<{ ligand_id?: string; name?: string; context?: string }>;
+    pdb_url?: string;
+    download_url?: string;
+    limitations?: string[];
+    title?: string;
+  }>;
+};
+
+export function MolecularExplorer() {
+  const analysis = useStoredAnalysis();
+  const [gene, setGene] = useState("");
+  const [data, setData] = useState<StructureResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pdb, setPdb] = useState<string | null>(null);
+  const [pick, setPick] = useState<string>("");
+
+  useEffect(() => {
+    const first = analysis?.target_ranking?.[0]?.target;
+    if (first) setGene(first);
+  }, [analysis]);
+
+  async function resolve(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setData(null);
+    setPdb(null);
+    try {
+      const result = await apiGet<StructureResponse>(`/structures/resolve?gene=${encodeURIComponent(gene)}`);
+      setData(result);
+      setPdb(result.structures?.[0]?.pdb_id || null);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "Structure lookup failed.");
+    }
+  }
+
+  const current = data?.structures?.find((item) => item.pdb_id === pdb) || null;
+  const ligands = (current?.ligands || []).map((item) => String(item.ligand_id || "").toUpperCase()).filter(Boolean);
+
+  return (
+    <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div>
+        <h1 className="font-display text-3xl">Molecular explorer</h1>
+        <p className="mt-2 max-w-2xl text-sm text-slate-400">Type a gene symbol such as EGFR, then resolve. A structure appears only after UniProt and PDBe confirm that gene. The API must be running on port 8000.</p>
+        <form onSubmit={resolve} className="mt-4 flex flex-wrap gap-2">
+          <input value={gene} onChange={(event) => setGene(event.target.value)} className="min-w-48 rounded-lg border border-line bg-panel px-3 py-2" placeholder="EGFR" />
+          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink">Resolve structure</button>
+        </form>
+        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
+        {data && <p className="mt-3 text-sm text-slate-300">{data.message}</p>}
+        <div className="mt-4">
+          {pdb ? (
+            <MoleculeViewer pdbId={pdb} ligandIds={ligands} onPick={(value) => setPick(value ? `${value.kind} ${value.resn || ""} ${value.resi || ""} chain ${value.chain || ""} — ${value.note}` : "")} />
+          ) : (
+            <div className="rounded-2xl border border-dashed border-line px-4 py-10 text-sm text-slate-400">
+              {data ? "No verified matching structure was found for this target." : "The 3D viewer stays empty until a structure is verified."}
+            </div>
+          )}
+        </div>
+      </div>
+      <aside className="rounded-2xl border border-line bg-panel p-4 text-sm">
+        <h2 className="font-display text-lg">Structure record</h2>
+        {!data && <p className="mt-3 text-slate-400">No lookup yet. Enter a gene symbol and press Resolve structure.</p>}
+        {data && !current && <p className="mt-3 text-slate-400">No verified matching structure was found for this target.</p>}
+        {data?.identity && (
+          <div className="mt-3 space-y-1">
+            <p>{data.identity.protein_name || "Protein name unavailable"}</p>
+            <p>Gene: {data.identity.gene_symbol}</p>
+            <p>UniProt: {data.identity.accession}</p>
+            <p>Ensembl: {(data.identity.ensembl_ids || []).join(", ") || "not returned"}</p>
+            <p>Organism: {data.identity.organism || "unavailable"}</p>
+            {data.identity.source_url && <a className="text-tide underline" href={data.identity.source_url}>UniProt record</a>}
+          </div>
+        )}
+        {current && (
+          <div className="mt-4 space-y-1">
+            <label className="block text-xs">
+              Structure
+              <select value={pdb || ""} onChange={(event) => setPdb(event.target.value)} className="mt-1 w-full rounded-lg border border-line bg-[#0b1422] px-2 py-1">
+                {data?.structures?.map((item) => <option key={item.pdb_id}>{item.pdb_id}</option>)}
+              </select>
+            </label>
+            <p>Method: {current.experimental_method || "unavailable"}</p>
+            <p>Resolution: {current.resolution ?? "unavailable"}</p>
+            <p>Chain: {current.chain_id || "unavailable"}</p>
+            <p>Mapped span: {current.unp_start ?? "?"}–{current.unp_end ?? "?"}</p>
+            <p>Coverage: {current.coverage ?? "unavailable"}</p>
+            <p className="text-xs text-slate-400">{current.title}</p>
+            {(current.ligands || []).map((ligand, index) => (
+              <p key={index} className="text-xs">Ligand {ligand.ligand_id}: {ligand.name}. {ligand.context}</p>
+            ))}
+            {(current.limitations || []).map((item) => <p key={item} className="text-xs text-slate-500">{item}</p>)}
+            <div className="flex gap-3 pt-2 text-xs">
+              {current.pdb_url && <a className="underline" href={current.pdb_url}>RCSB</a>}
+              {current.download_url && <a className="underline" href={current.download_url}>PDB file</a>}
+            </div>
+          </div>
+        )}
+        {pick && <p className="mt-4 text-xs text-slate-300">{pick}</p>}
+      </aside>
+    </section>
+  );
+}
+
+type PathwayResponse = {
+  status: string;
+  message: string;
+  pathways?: Array<{ st_id: string; name?: string; source_url?: string; evidence_class?: string }>;
+  edges?: Array<{ source: string; target: string; relation: string; evidence_class: string; event_id?: string }>;
+  limitations?: string[];
+};
+
+export function PathwayExplorer() {
+  const session = useResearchSession();
+  const genes = (session.analysis?.target_ranking || []).map((row) => row.target).filter((gene): gene is string => Boolean(gene));
+  const [gene, setGene] = useState("");
+  const [data, setData] = useState<PathwayResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState("");
+
+  useEffect(() => {
+    if (!gene && genes[0]) setGene(genes[0]);
+  }, [gene, genes]);
+
+  async function load(event?: FormEvent, symbol?: string) {
+    event?.preventDefault();
+    const chosen = (symbol || gene).trim();
+    if (!chosen) return;
+    setLoading(true);
+    setError(null);
+    setData(null);
+    try {
+      const result = await apiGet<PathwayResponse>(`/pathways/resolve?gene=${encodeURIComponent(chosen)}`);
+      setData(result);
+      setSelected("");
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "Pathway lookup failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const nodes = new Map<string, { x: number; y: number }>();
+  (data?.edges || []).forEach((edge, index) => {
+    if (!nodes.has(edge.source)) nodes.set(edge.source, { x: 40 + (index % 3) * 180, y: 40 + Math.floor(index / 3) * 70 });
+    if (!nodes.has(edge.target)) nodes.set(edge.target, { x: 120 + (index % 3) * 180, y: 90 + Math.floor(index / 3) * 70 });
+  });
+
+  return (
+    <section>
+      <h1 className="font-display text-3xl">Pathway explorer</h1>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">Genes come from the saved target ranking. Edges are returned by Reactome and are not inferred.</p>
+      <div className="mt-3"><SessionBanner state={session} /></div>
+      {session.status === "ready" && genes.length === 0 && (
+        <p className="mt-3 text-sm">This result has no gene symbol to look up.</p>
+      )}
+      {genes.length > 0 && (
+        <form onSubmit={(event) => load(event)} className="mt-4 flex flex-wrap gap-2">
+          <select value={gene} onChange={(event) => setGene(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2">
+            {genes.map((item) => <option key={item}>{item}</option>)}
+          </select>
+          <button disabled={loading} className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">
+            {loading ? "Loading Reactome…" : "Load pathway"}
+          </button>
+        </form>
+      )}
+      {error && <p className="mt-3 rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm">{error}</p>}
+      {data && <p className="mt-3 text-sm">{data.message}</p>}
+      {data && (data.edges || []).length > 0 && (
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-[#0b1422] p-3">
+          <svg width="760" height="420">
+            {(data.edges || []).map((edge, index) => {
+              const from = nodes.get(edge.source);
+              const to = nodes.get(edge.target);
+              if (!from || !to) return null;
+              return <line key={index} x1={from.x + 60} y1={from.y + 16} x2={to.x + 60} y2={to.y + 16} stroke="#7ee0d0" strokeWidth="1" />;
+            })}
+            {Array.from(nodes.entries()).map(([name, point]) => (
+              <g key={name} onClick={() => setSelected(name)} className="cursor-pointer">
+                <rect x={point.x} y={point.y} width="140" height="32" rx="8" fill="#132033" stroke="#9aa8ff" />
+                <text x={point.x + 8} y={point.y + 20} fill="#e7eef8" fontSize="10">{name.slice(0, 22)}</text>
+              </g>
+            ))}
+          </svg>
+        </div>
+      )}
+      {data && (data.edges || []).length === 0 && <p className="mt-3 text-sm text-slate-400">Reactome returned no input or output edges for this gene.</p>}
+      {selected && <p className="mt-3 text-sm">Selected node: {selected}. Relationship class: curated Reactome record.</p>}
+      <div className="mt-4 space-y-2 text-sm">
+        {(data?.pathways || []).map((pathway) => (
+          <p key={pathway.st_id}>{pathway.name} · {pathway.evidence_class} · {pathway.source_url && <a className="underline" href={pathway.source_url}>{pathway.st_id}</a>}</p>
+        ))}
+        {(data?.limitations || []).map((item) => <p key={item} className="text-xs text-slate-500">{item}</p>)}
+      </div>
+    </section>
+  );
+}
+
+export function LiteratureLibrary() {
+  const session = useResearchSession();
+  const findings = session.analysis?.scored_findings || [];
+  const linked = findings.filter((finding) => pubmedLink(finding.pmid, finding.pubmed_url));
+  const unlinked = findings.filter((finding) => !pubmedLink(finding.pmid, finding.pubmed_url));
+  return (
+    <section className="space-y-3">
+      <h1 className="font-display text-3xl">Literature library</h1>
+      <SessionBanner state={session} />
+      {session.status === "ready" && findings.length === 0 && <p className="text-sm">The pipeline returned no findings.</p>}
+      {linked.map((finding) => <PaperCard key={`${finding.pmid}-${finding.title}`} finding={finding} />)}
+      {unlinked.length > 0 && (
+        <p className="text-sm text-slate-400">{unlinked.length} record(s) had no numeric PMID, so no PubMed link is shown.</p>
+      )}
+    </section>
+  );
+}
+
+function PaperCard({ finding }: { finding: Finding }) {
+  const href = pubmedLink(finding.pmid, finding.pubmed_url);
+  return (
+    <article className="rounded-2xl border border-line bg-panel p-4">
+      <h2 className="font-display">{finding.title || "Untitled record"}</h2>
+      <p className="text-sm">{scoreText(finding.score_presentation)} · {finding.study_design || "Unclassified"}</p>
+      <p className="text-xs text-slate-400">{finding.abstract_only !== false ? "Abstract only. Full text was not retrieved." : "The source record included a full-text flag."}</p>
+      {href && finding.pmid && <a className="text-sm text-tide underline" href={href} target="_blank" rel="noreferrer">PMID {finding.pmid}</a>}
+    </article>
+  );
+}
+
+export function ReportsPage() {
+  const session = useResearchSession();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function download(format: string) {
+    if (!session.analysis) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase()}/research/report`, {
+        method: "POST",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ report_format: format, result: session.analysis }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        setMessage(typeof body.detail === "string" ? body.detail : "Report request failed.");
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `oncotarget-report.${format === "pdf" ? "pdf" : format === "text" ? "txt" : "html"}`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (exc) {
+      setMessage(exc instanceof Error ? exc.message : "Report request failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section>
+      <h1 className="font-display text-3xl">Research reports</h1>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">The file is rendered from the saved pipeline result. It does not run a second PubMed search.</p>
+      <div className="mt-3"><SessionBanner state={session} /></div>
+      {session.status === "ready" && (
+        <div className="mt-4 flex flex-wrap gap-3 text-sm">
+          <button disabled={busy} className="rounded-full bg-tide px-4 py-2 font-semibold text-ink disabled:opacity-60" onClick={() => download("html")}>HTML report</button>
+          <button disabled={busy} className="rounded-full border border-line px-4 py-2 disabled:opacity-60" onClick={() => download("pdf")}>PDF report</button>
+          <button disabled={busy} className="rounded-full border border-line px-4 py-2 disabled:opacity-60" onClick={() => download("text")}>Text report</button>
+        </div>
+      )}
+      {busy && <p className="mt-3 text-sm text-slate-400">Preparing the report…</p>}
+      {message && <p className="mt-3 rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm">{message}</p>}
+    </section>
+  );
+}
+
+export function TeamPage() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  async function invite(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const result = await apiPost<{ note?: string; email?: string }>("/team/invites", { email });
+      setMessage(`${result.email || email}: ${result.note || "Stored."}`);
+    } catch (exc) {
+      setMessage(exc instanceof Error ? exc.message : "Invite failed.");
+    }
+  }
+  return (
+    <section>
+      <h1 className="font-display text-3xl">Team workspace</h1>
+      <p className="mt-2 text-sm text-slate-400">Shared invites require a Laboratory / Team plan. Enterprise SSO is not configured.</p>
+      <form onSubmit={invite} className="mt-4 flex gap-2">
+        <input value={email} onChange={(event) => setEmail(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="colleague@lab.org" />
+        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink">Store invite</button>
+      </form>
+      {message && <p className="mt-3 text-sm">{message}</p>}
+    </section>
+  );
+}
+
+export function BillingPage() {
+  const [plans, setPlans] = useState<string>("");
+  const [usage, setUsage] = useState<string>("");
+  const [message, setMessage] = useState("");
+  const [plan, setPlan] = useState<"pro" | "team">("pro");
+  useEffect(() => {
+    apiGet<unknown>("/billing/plans").then((body) => setPlans(JSON.stringify(body, null, 2))).catch((exc: Error) => setPlans(exc.message));
+    apiGet<unknown>("/billing/entitlements").then((body) => setUsage(JSON.stringify(body, null, 2))).catch((exc: Error) => setUsage(exc.message));
+  }, []);
+  async function cancel() {
+    if (!window.confirm("Cancel renewal of your subscription?")) return;
+    try {
+      const result = await apiPost<{ message: string }>("/billing/cancel", {});
+      setMessage(result.message);
+    } catch (exc) {
+      setMessage(exc instanceof Error ? exc.message : "Cancellation failed.");
+    }
+  }
+  async function checkout(provider: "stripe" | "razorpay") {
+    setMessage("");
+    try {
+      const result = await apiPost<{
+        url?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        key_id?: string;
+        plan_name?: string;
+      }>("/billing/checkout", { plan, provider });
+      if (result.url) {
+        window.location.href = result.url;
+        return;
+      }
+      if (provider === "razorpay" && result.order_id && result.key_id) {
+        await openRazorpayCheckout(result);
+        setMessage("Complete the Razorpay window. The plan stays unchanged until Razorpay confirms the payment to the server.");
+        return;
+      }
+      setMessage("Checkout did not return a payment session.");
+    } catch (exc) {
+      setMessage(exc instanceof Error ? exc.message : "Checkout unavailable.");
+    }
+  }
+  return (
+    <section>
+      <h1 className="font-display text-3xl">Subscription and usage</h1>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">Plan state is read from the server. Card numbers are never stored. Without provider keys, checkout stays unavailable.</p>
+      <label className="mt-4 block text-sm">
+        Plan
+        <select value={plan} onChange={(event) => setPlan(event.target.value as "pro" | "team")} className="ml-2 rounded-lg border border-line bg-panel px-2 py-1">
+          <option value="pro">Pro Researcher</option>
+          <option value="team">Laboratory / Team</option>
+        </select>
+      </label>
+      <div className="mt-4 flex gap-2">
+        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink" onClick={() => checkout("stripe")}>Stripe checkout</button>
+        <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => checkout("razorpay")}>Pay with Razorpay</button>
+      </div>
+      <p className="mt-3 text-sm">
+        <button className="underline" onClick={cancel}>Cancel renewal</button> · <a className="underline" href="/legal/refunds">Cancellation and refunds</a>
+      </p>
+      {message && <p className="mt-3 text-sm">{message}</p>}
+      <pre className="mt-4 overflow-auto rounded-xl border border-line bg-panel p-3 text-xs">{usage}</pre>
+      <pre className="mt-4 overflow-auto rounded-xl border border-line bg-panel p-3 text-xs">{plans}</pre>
+    </section>
+  );
+}
+
+function openRazorpayCheckout(result: { order_id?: string; amount?: number; currency?: string; key_id?: string; plan_name?: string }) {
+  return new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector("script[data-razorpay]");
+    const start = () => {
+      const Razorpay = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      if (!Razorpay) {
+        reject(new Error("Razorpay checkout did not load."));
+        return;
+      }
+      const checkout = new Razorpay({
+        key: result.key_id,
+        amount: result.amount,
+        currency: result.currency || "INR",
+        order_id: result.order_id,
+        name: "OncoTarget AI",
+        description: result.plan_name || "Subscription",
+      });
+      checkout.open();
+      resolve();
+    };
+    if (existing) {
+      start();
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.dataset.razorpay = "true";
+    script.onload = start;
+    script.onerror = () => reject(new Error("Razorpay checkout could not be loaded."));
+    document.body.appendChild(script);
+  });
+}
+
+export function AccountPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const analysis = useStoredAnalysis();
+  async function submit(path: "/auth/register" | "/auth/login") {
+    try {
+      const body = path === "/auth/register" ? { email, password, accept_terms: accepted } : { email, password };
+      const result = await apiPost<{ token: string; email: string; verification_sent?: boolean }>(path, body);
+      saveToken(result.token);
+      setMessage(`Signed in as ${result.email}. The token is kept in this browser and sent to the API.${result.verification_sent ? " Check your email to confirm the address." : ""}`);
+    } catch (exc) {
+      setMessage(exc instanceof Error ? exc.message : "Authentication failed.");
+    }
+  }
+  async function saveProject() {
+    if (!analysis?.query) {
+      setMessage("There is no research session to save.");
+      return;
+    }
+    try {
+      await apiPost("/projects", { name: analysis.query.slice(0, 80), query: analysis.query, payload: { papers_found: analysis.papers_found, targets_found: analysis.targets_found } });
+      setMessage("Project saved on the server.");
+    } catch (exc) {
+      setMessage(exc instanceof Error ? exc.message : "Save failed.");
+    }
+  }
+  return (
+    <section>
+      <h1 className="font-display text-3xl">Account</h1>
+      <div className="mt-4 grid max-w-md gap-2">
+        <input value={email} onChange={(event) => setEmail(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="Email" />
+        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="Password, 10+ characters" />
+        <label className="flex items-start gap-2 text-xs text-slate-300">
+          <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
+          <span>When creating an account: I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
+        </label>
+        <div className="flex gap-2">
+          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink" onClick={() => submit("/auth/register")}>Create account</button>
+          <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => submit("/auth/login")}>Sign in</button>
+        </div>
+        <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={saveProject}>Save current research</button>
+        {message && <p className="text-sm">{message}</p>}
+        <a className="text-xs underline" href="/account/forgot">Forgot password?</a>
+      </div>
+      <ManageAccount />
+      <p className="mt-6 text-sm"><a className="underline" href="/legal/privacy">Privacy</a> · <a className="underline" href="/legal/terms">Terms</a> · <a className="underline" href="/legal/refunds">Cancellation and refunds</a></p>
+    </section>
+  );
+}
+
+export function QualityPage() {
+  const [body, setBody] = useState("Measuring…");
+  useEffect(() => {
+    apiGet<unknown>("/quality/metrics")
+      .then((result) => setBody(JSON.stringify(result, null, 2)))
+      .catch((exc: Error) => setBody(exc.message));
+  }, []);
+  return (
+    <section>
+      <h1 className="font-display text-3xl">Validation metrics</h1>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">Figures come from the labeled fixture when the API runs the measurement. Unlabeled precision and recall stay unmeasured.</p>
+      <pre className="mt-4 overflow-auto rounded-xl border border-line bg-panel p-4 text-xs">{body}</pre>
+    </section>
+  );
+}

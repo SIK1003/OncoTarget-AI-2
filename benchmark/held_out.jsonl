@@ -1,0 +1,30 @@
+{"id": "held_out-01", "text": "Osimertinib is a third-generation EGFR tyrosine kinase inhibitor active in T790M-positive lung cancer.", "targets": ["EGFR"], "links": [["osimertinib", "EGFR"]]}
+{"id": "held_out-02", "text": "The CDK4/6 inhibitor palbociclib improved progression-free survival in breast cancer.", "targets": ["CDK4", "CDK6"], "links": [["palbociclib", "CDK4"], ["palbociclib", "CDK6"]]}
+{"id": "held_out-03", "text": "Ribociclib, a selective CDK4 inhibitor, was combined with endocrine therapy.", "targets": ["CDK4"], "links": [["ribociclib", "CDK4"]]}
+{"id": "held_out-04", "text": "Gilteritinib is a FLT3 inhibitor approved for relapsed acute myeloid leukemia.", "targets": ["FLT3"], "links": [["gilteritinib", "FLT3"]]}
+{"id": "held_out-05", "text": "Ruxolitinib inhibits JAK2 signaling in myelofibrosis.", "targets": ["JAK2"], "links": [["ruxolitinib", "JAK2"]]}
+{"id": "held_out-06", "text": "Venetoclax is a BCL2 inhibitor used in chronic lymphocytic leukemia.", "targets": ["BCL2"], "links": [["venetoclax", "BCL2"]]}
+{"id": "held_out-07", "text": "MET amplification mediates acquired resistance to the EGFR inhibitor gefitinib.", "targets": ["MET", "EGFR"], "links": [["gefitinib", "EGFR"]]}
+{"id": "held_out-08", "text": "KRAS mutations predict lack of benefit from cetuximab, an antibody that blocks EGFR.", "targets": ["KRAS", "EGFR"], "links": [["cetuximab", "EGFR"]]}
+{"id": "held_out-09", "text": "Enzalutamide blocks the androgen receptor in prostate cancer.", "targets": ["AR"], "links": [["enzalutamide", "AR"]]}
+{"id": "held_out-10", "text": "Adverse reactions (AR) were mild and manageable in most patients.", "targets": [], "links": []}
+{"id": "held_out-11", "text": "We met the primary endpoint and each testing kit performed well.", "targets": [], "links": []}
+{"id": "held_out-12", "text": "Elacestrant is a degrader of ESR1 evaluated after endocrine therapy.", "targets": ["ESR1"], "links": [["elacestrant", "ESR1"]]}
+{"id": "held_out-13", "text": "The BTK inhibitor ibrutinib produced durable responses.", "targets": ["BTK"], "links": [["ibrutinib", "BTK"]]}
+{"id": "held_out-14", "text": "Ivosidenib targets mutant IDH1 in cholangiocarcinoma.", "targets": ["IDH1"], "links": [["ivosidenib", "IDH1"]]}
+{"id": "held_out-15", "text": "Tazemetostat, an EZH2 inhibitor, showed activity in epithelioid sarcoma.", "targets": ["EZH2"], "links": [["tazemetostat", "EZH2"]]}
+{"id": "held_out-16", "text": "No EGFR mutation or ALK rearrangement was detected in this tumor.", "targets": [], "links": []}
+{"id": "held_out-17", "text": "SMARCA4 loss and NF1 alterations were frequent in this cohort.", "targets": ["SMARCA4", "NF1"], "links": []}
+{"id": "held_out-18", "text": "Patients with CDKN2A deletion had shorter survival.", "targets": ["CDKN2A"], "links": []}
+{"id": "held_out-19", "text": "Adagrasib, a KRAS G12C inhibitor, penetrates the central nervous system.", "targets": ["KRAS"], "links": [["adagrasib", "KRAS"]]}
+{"id": "held_out-20", "text": "Capmatinib did not inhibit KRAS signaling in these models.", "targets": ["KRAS"], "links": []}
+{"id": "held_out-21", "text": "The ALK/ROS1 inhibitor crizotinib was given first line.", "targets": ["ALK", "ROS1"], "links": [["crizotinib", "ALK"], ["crizotinib", "ROS1"]]}
+{"id": "held_out-22", "text": "Resistance to the ALK inhibitor alectinib was associated with TP53 mutations.", "targets": ["ALK", "TP53"], "links": [["alectinib", "ALK"]]}
+{"id": "held_out-23", "text": "Sotorasib and docetaxel were compared; sotorasib inhibits KRAS G12C irreversibly.", "targets": ["KRAS"], "links": [["sotorasib", "KRAS"]]}
+{"id": "held_out-24", "text": "Erdafitinib is an FGFR3 inhibitor for urothelial carcinoma.", "targets": ["FGFR3"], "links": [["erdafitinib", "FGFR3"]]}
+{"id": "held_out-25", "text": "NOTCH1 and SF3B1 mutations were recurrent.", "targets": ["NOTCH1", "SF3B1"], "links": []}
+{"id": "held_out-26", "text": "The study was set up to assess quality of life in elderly patients.", "targets": [], "links": []}
+{"id": "held_out-27", "text": "Trastuzumab targets human epidermal growth factor receptor 2 in gastric cancer.", "targets": ["HER2"], "links": [["trastuzumab", "HER2"]]}
+{"id": "held_out-28", "text": "Olaparib benefits carriers of BRCA1 mutations.", "targets": ["BRCA1"], "links": []}
+{"id": "held_out-29", "text": "PARP1 is inhibited by olaparib in homologous recombination deficient cells.", "targets": ["PARP1"], "links": [["olaparib", "PARP1"]]}
+{"id": "held_out-30", "text": "DNMT3A and NPM1 mutations co-occurred with FLT3 internal tandem duplication.", "targets": ["DNMT3A", "NPM1", "FLT3"], "links": []}

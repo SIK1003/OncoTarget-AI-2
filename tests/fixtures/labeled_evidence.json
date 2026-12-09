@@ -1,0 +1,64 @@
+{
+  "papers": [
+    {
+      "pmid": "10000001",
+      "title": "EGFR mutations in lung adenocarcinoma",
+      "abstract": "EGFR L858R was associated with treatment response.",
+      "authors": ["Rao, A."],
+      "publication_year": "2020",
+      "doi": "10.1000/example.1",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/10000001/",
+      "abstract_only": true,
+      "expected_targets": ["EGFR"],
+      "biomarkers": ["EGFR L858R"],
+      "publication_types": ["Journal Article"],
+      "therapeutic_evidence": ["treatment"],
+      "clinical_evidence": ["response"],
+      "mechanistic_evidence": [],
+      "resistance_evidence": []
+    },
+    {
+      "pmid": "10000002",
+      "title": "MET amplification and EGFR inhibitor resistance",
+      "abstract": "MET amplification was not associated with response in this cohort.",
+      "authors": ["Menon, S."],
+      "publication_year": "2021",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/10000002/",
+      "abstract_only": true,
+      "expected_targets": ["MET", "EGFR"],
+      "biomarkers": [],
+      "publication_types": ["Journal Article"],
+      "therapeutic_evidence": [],
+      "clinical_evidence": ["response"],
+      "mechanistic_evidence": [],
+      "resistance_evidence": ["resistance"]
+    }
+  ],
+  "citation_cases": [
+    {"pmid": "10000001"},
+    {"pmid": "99999999"},
+    {"doi": "10.1000/not.real"}
+  ],
+  "structure_cases": [
+    {
+      "kind": "match",
+      "symbol": "EGFR",
+      "accession": "P00533",
+      "expect_pass": true,
+      "entry": {"genes": [{"geneName": {"value": "EGFR"}, "synonyms": [{"value": "ERBB1"}]}]},
+      "payload": {"P00533": [{"pdb_id": "1m17", "chain_id": "A", "experimental_method": "X-ray diffraction", "resolution": 2.6}]}
+    },
+    {
+      "kind": "mismatch",
+      "symbol": "ALK",
+      "accession": "Q9UM73",
+      "expect_pass": true,
+      "payload": {"P00533": [{"pdb_id": "1m17"}]}
+    }
+  ],
+  "negative_abstract": "MET amplification was not associated with response.",
+  "neutral_abstract": "EGFR signaling was observed in the model.",
+  "unsupported_claims": [
+    {"pmid": "12345", "title": "Invented paper"}
+  ]
+}
