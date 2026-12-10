@@ -5,7 +5,7 @@ import { apiGet, apiPost, clearToken, saveToken } from "@/lib/api";
 
 const field = "rounded-lg border border-line bg-panel px-3 py-2";
 const plain = "rounded-full border border-line px-4 py-2 text-sm";
-const strong = "rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink";
+const strong = "rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent";
 
 const reason = (exc: unknown) => (exc instanceof Error ? exc.message : "The request failed.");
 
@@ -72,7 +72,7 @@ export function ManageAccount() {
       <button className={plain} onClick={exportData}>Download my data</button>
       <button className={plain} onClick={signOut}>Sign out</button>
       <button className={plain} onClick={signOutAll}>Sign out everywhere</button>
-      <button className="rounded-full border border-red-400/60 px-4 py-2 text-sm text-red-200" onClick={remove}>Delete account (needs current password)</button>
+      <button className="rounded-full border border-danger/60 px-4 py-2 text-sm text-danger" onClick={remove}>Delete account (needs current password)</button>
       {message && <p className="text-sm">{message}</p>}
     </div>
   );

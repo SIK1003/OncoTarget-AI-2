@@ -1,8 +1,8 @@
 export default function TermsPage() {
   return (
     <article className="max-w-3xl space-y-3 text-sm leading-6 text-slate-300">
-      <h1 className="font-display text-3xl text-white">Terms of use</h1>
-      <p className="rounded-lg border border-amber-400/50 bg-amber-950/30 p-3">Draft template. It has not been reviewed by a lawyer. Replace the bracketed items and have it reviewed before selling access.</p>
+      <h1 className="font-display text-3xl text-fg">Terms of use</h1>
+      <p className="rounded-lg border border-warn/50 bg-warn/10 p-3">Draft template. It has not been reviewed by a lawyer. Replace the bracketed items and have it reviewed before selling access.</p>
       <p>The service is provided by [legal business name], [registered address]. Contact: [support email].</p>
       <p>OncoTarget AI is a research support tool. It does not provide medical advice, diagnosis, or treatment recommendations, and must not be used to make decisions about a patient.</p>
       <p>Scores are literature heuristics. A higher score is not clinical validity. Statements are drawn from abstracts, not full text. Automated extraction misses and misreads items.</p>

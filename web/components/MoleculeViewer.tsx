@@ -138,18 +138,18 @@ export function MoleculeViewer({ pdbId, ligandIds, onPick }: Props) {
   }, [mode, surface, ligandIds.join("|")]);
 
   return (
-    <div className="rounded-2xl border border-line bg-[#0b1220]">
+    <div className="dark rounded-2xl border border-line bg-[#0b1220] text-fg">
       <div className="flex flex-wrap gap-2 border-b border-line p-3 text-xs">
         {(["cartoon", "stick", "sphere", "line"] as const).map((item) => (
-          <button key={item} className={`rounded-full px-3 py-1 ${mode === item ? "bg-tide text-ink" : "bg-white/5"}`} onClick={() => setMode(item)}>
+          <button key={item} className={`rounded-full px-3 py-1 ${mode === item ? "bg-tide text-on-accent" : "bg-fg/5"}`} onClick={() => setMode(item)}>
             {item}
           </button>
         ))}
-        <button className="rounded-full bg-white/5 px-3 py-1" onClick={() => setSurface((value) => !value)}>
+        <button className="rounded-full bg-fg/5 px-3 py-1" onClick={() => setSurface((value) => !value)}>
           {surface ? "Hide surface" : "Surface"}
         </button>
         <button
-          className="rounded-full bg-white/5 px-3 py-1"
+          className="rounded-full bg-fg/5 px-3 py-1"
           onClick={() => {
             if (!viewer.current) return;
             const next = !spinning;
@@ -159,10 +159,10 @@ export function MoleculeViewer({ pdbId, ligandIds, onPick }: Props) {
         >
           {spinning ? "Stop spin" : "Spin"}
         </button>
-        <button className="rounded-full bg-white/5 px-3 py-1" onClick={() => { viewer.current?.zoomTo(); viewer.current?.render(); }}>
+        <button className="rounded-full bg-fg/5 px-3 py-1" onClick={() => { viewer.current?.zoomTo(); viewer.current?.render(); }}>
           Reset camera
         </button>
-        <button className="rounded-full bg-white/5 px-3 py-1" onClick={() => host.current?.requestFullscreen?.()}>
+        <button className="rounded-full bg-fg/5 px-3 py-1" onClick={() => host.current?.requestFullscreen?.()}>
           Full screen
         </button>
       </div>

@@ -77,16 +77,16 @@ export function Workspace() {
           <textarea
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="mt-4 h-28 w-full rounded-xl border border-line bg-[#0b1422] p-3 text-sm outline-none"
+            className="mt-4 h-28 w-full rounded-xl border border-line bg-field p-3 text-sm outline-none"
           />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="text-sm text-slate-300">
               Literature depth
-              <select value={depth} onChange={(event) => setDepth(Number(event.target.value))} className="ml-2 rounded-lg border border-line bg-[#0b1422] px-2 py-1">
+              <select value={depth} onChange={(event) => setDepth(Number(event.target.value))} className="ml-2 rounded-lg border border-line bg-field px-2 py-1">
                 {[3, 5, 8, 12].map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
-            <button disabled={busy} className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">
+            <button disabled={busy} className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60">
               {busy ? "Retrieving literature…" : "Run research"}
             </button>
           </div>
@@ -104,7 +104,7 @@ export function Workspace() {
               ))}
             </div>
           )}
-          {error && <p className="mt-4 rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm">{error}</p>}
+          {error && <p className="mt-4 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{error}</p>}
         </form>
 
         {analysis && (
@@ -139,11 +139,11 @@ export function Workspace() {
 
             <div className="rounded-2xl border border-line bg-panel p-5">
               <div className="flex flex-wrap gap-3">
-                <select value={year} onChange={(event) => setYear(event.target.value)} className="rounded-lg border border-line bg-[#0b1422] px-2 py-1 text-sm">
+                <select value={year} onChange={(event) => setYear(event.target.value)} className="rounded-lg border border-line bg-field px-2 py-1 text-sm">
                   <option value="all">All years</option>
                   {years.map((item) => <option key={item}>{item}</option>)}
                 </select>
-                <select value={study} onChange={(event) => setStudy(event.target.value)} className="rounded-lg border border-line bg-[#0b1422] px-2 py-1 text-sm">
+                <select value={study} onChange={(event) => setStudy(event.target.value)} className="rounded-lg border border-line bg-field px-2 py-1 text-sm">
                   <option value="all">All study types</option>
                   {studies.map((item) => <option key={item}>{item}</option>)}
                 </select>
@@ -204,7 +204,7 @@ export function Workspace() {
           )}
           <label className="mt-4 block text-xs text-slate-400">
             Compare with
-            <select value={compare} onChange={(event) => setCompare(event.target.value)} className="mt-1 w-full rounded-lg border border-line bg-[#0b1422] px-2 py-1 text-sm text-white">
+            <select value={compare} onChange={(event) => setCompare(event.target.value)} className="mt-1 w-full rounded-lg border border-line bg-field px-2 py-1 text-sm text-fg">
               <option value="">None</option>
               {(analysis?.target_ranking || []).filter((item) => item.target !== selected).map((item) => (
                 <option key={item.target} value={item.target}>{item.target}</option>

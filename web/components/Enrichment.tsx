@@ -13,7 +13,7 @@ type Enrichment = { genes: Record<string, Result[]>; limitations: string[] };
 type Check = { status: string; checked: string[]; support: Array<{ source: string }>; note: string };
 
 const field = "rounded-lg border border-line bg-panel px-3 py-2";
-const strong = "rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60";
+const strong = "rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60";
 const reason = (exc: unknown) => (exc instanceof Error ? exc.message : "The lookup failed.");
 
 const VERDICTS: Record<string, string> = {
@@ -113,7 +113,7 @@ export function EnrichmentExplorer() {
         <input value={drug} onChange={(event) => setDrug(event.target.value)} className={field} placeholder="Drug, e.g. osimertinib" />
         <button disabled={busy || !gene.trim() || !drug.trim()} className={strong}>Check this drug against the gene</button>
       </form>
-      {error && <p className="rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm">{error}</p>}
+      {error && <p className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{error}</p>}
       {check && (
         <p className="rounded-lg border border-line bg-panel p-3 text-sm">
           {VERDICTS[check.status] || check.status}

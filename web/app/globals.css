@@ -2,14 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Colour tokens are RGB triplets so Tailwind can add opacity (bg-tide/20).
+  Light is the default; the "dark" class on <html> switches the whole site.
+  Elements that carry their own "dark" class (the sidebar, the 3D viewer)
+  stay dark in either theme.
+*/
 :root {
+  --ink: 244 243 238;
+  --panel: 255 255 255;
+  --field: 249 248 244;
+  --fg: 15 27 45;
+  --slate-300: 51 65 85;
+  --slate-400: 82 96 117;
+  --slate-500: 100 112 130;
+  --tide: 13 124 107;
+  --on-accent: 255 255 255;
+  --iris: 79 70 229;
+  --citron: 190 214 80;
+  --danger: 190 18 60;
+  --warn: 146 84 6;
+  --line: rgba(15, 27, 45, 0.12);
+  --card-shadow: 0 1px 2px rgba(15, 27, 45, 0.04), 0 8px 24px -12px rgba(15, 27, 45, 0.12);
+  --dot: rgba(15, 27, 45, 0.07);
+  color-scheme: light;
+}
+
+.dark {
+  --ink: 9 16 24;
+  --panel: 16 26 38;
+  --field: 11 19 29;
+  --fg: 233 239 247;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 125 139 158;
+  --tide: 94 224 196;
+  --on-accent: 6 24 30;
+  --iris: 154 168 255;
+  --citron: 201 226 101;
+  --danger: 252 165 165;
+  --warn: 252 211 77;
+  --line: rgba(233, 239, 247, 0.12);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -14px rgba(0, 0, 0, 0.6);
+  --dot: rgba(233, 239, 247, 0.06);
   color-scheme: dark;
+}
+
+html {
+  background: rgb(var(--ink));
 }
 
 body {
   margin: 0;
-  background: #07111c;
-  color: #e7eef8;
+  background-color: rgb(var(--ink));
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: rgb(var(--fg));
 }
 
 button, input, select, textarea {
@@ -18,4 +66,47 @@ button, input, select, textarea {
 
 a {
   color: inherit;
+}
+
+/* Serif display face has one weight; stop the browser faking bold. */
+.font-display {
+  font-synthesis: none;
+  letter-spacing: -0.005em;
+}
+
+.bg-panel {
+  box-shadow: var(--card-shadow);
+}
+
+/* Keyboard focus that is visible in both themes. */
+:focus-visible {
+  outline: 2px solid rgb(var(--tide));
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: rgb(var(--tide));
+  box-shadow: 0 0 0 3px rgb(var(--tide) / 0.25);
+}
+
+::selection {
+  background: rgb(var(--tide) / 0.3);
+}
+
+input[type="checkbox"] {
+  accent-color: rgb(var(--tide));
+}
+
+button {
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

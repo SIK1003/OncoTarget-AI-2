@@ -152,9 +152,9 @@ export function MolecularExplorer() {
         <p className="mt-2 max-w-2xl text-sm text-slate-400">Type a gene symbol such as EGFR, then resolve. A structure appears only after UniProt and PDBe confirm that gene. The API must be running on port 8000.</p>
         <form onSubmit={resolve} className="mt-4 flex flex-wrap gap-2">
           <input value={gene} onChange={(event) => setGene(event.target.value)} className="min-w-48 rounded-lg border border-line bg-panel px-3 py-2" placeholder="EGFR" />
-          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink">Resolve structure</button>
+          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent">Resolve structure</button>
         </form>
-        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
+        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
         {data && <p className="mt-3 text-sm text-slate-300">{data.message}</p>}
         <div className="mt-4">
           {pdb ? (
@@ -184,7 +184,7 @@ export function MolecularExplorer() {
           <div className="mt-4 space-y-1">
             <label className="block text-xs">
               Structure
-              <select value={pdb || ""} onChange={(event) => setPdb(event.target.value)} className="mt-1 w-full rounded-lg border border-line bg-[#0b1422] px-2 py-1">
+              <select value={pdb || ""} onChange={(event) => setPdb(event.target.value)} className="mt-1 w-full rounded-lg border border-line bg-field px-2 py-1">
                 {data?.structures?.map((item) => <option key={item.pdb_id}>{item.pdb_id}</option>)}
               </select>
             </label>
@@ -268,26 +268,26 @@ export function PathwayExplorer() {
           <select value={gene} onChange={(event) => setGene(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2">
             {genes.map((item) => <option key={item}>{item}</option>)}
           </select>
-          <button disabled={loading} className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">
+          <button disabled={loading} className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60">
             {loading ? "Loading Reactome…" : "Load pathway"}
           </button>
         </form>
       )}
-      {error && <p className="mt-3 rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm">{error}</p>}
+      {error && <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{error}</p>}
       {data && <p className="mt-3 text-sm">{data.message}</p>}
       {data && (data.edges || []).length > 0 && (
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-[#0b1422] p-3">
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-field p-3">
           <svg width="760" height="420">
             {(data.edges || []).map((edge, index) => {
               const from = nodes.get(edge.source);
               const to = nodes.get(edge.target);
               if (!from || !to) return null;
-              return <line key={index} x1={from.x + 60} y1={from.y + 16} x2={to.x + 60} y2={to.y + 16} stroke="#7ee0d0" strokeWidth="1" />;
+              return <line key={index} x1={from.x + 60} y1={from.y + 16} x2={to.x + 60} y2={to.y + 16} style={{ stroke: "rgb(var(--tide))" }} strokeWidth="1" />;
             })}
             {Array.from(nodes.entries()).map(([name, point]) => (
               <g key={name} onClick={() => setSelected(name)} className="cursor-pointer">
-                <rect x={point.x} y={point.y} width="140" height="32" rx="8" fill="#132033" stroke="#9aa8ff" />
-                <text x={point.x + 8} y={point.y + 20} fill="#e7eef8" fontSize="10">{name.slice(0, 22)}</text>
+                <rect x={point.x} y={point.y} width="140" height="32" rx="8" style={{ fill: "rgb(var(--panel))", stroke: "rgb(var(--iris))" }} />
+                <text x={point.x + 8} y={point.y + 20} style={{ fill: "rgb(var(--fg))" }} fontSize="10">{name.slice(0, 22)}</text>
               </g>
             ))}
           </svg>
@@ -376,13 +376,13 @@ export function ReportsPage() {
       <div className="mt-3"><SessionBanner state={session} /></div>
       {session.status === "ready" && (
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
-          <button disabled={busy} className="rounded-full bg-tide px-4 py-2 font-semibold text-ink disabled:opacity-60" onClick={() => download("html")}>HTML report</button>
+          <button disabled={busy} className="rounded-full bg-tide px-4 py-2 font-semibold text-on-accent disabled:opacity-60" onClick={() => download("html")}>HTML report</button>
           <button disabled={busy} className="rounded-full border border-line px-4 py-2 disabled:opacity-60" onClick={() => download("pdf")}>PDF report</button>
           <button disabled={busy} className="rounded-full border border-line px-4 py-2 disabled:opacity-60" onClick={() => download("text")}>Text report</button>
         </div>
       )}
       {busy && <p className="mt-3 text-sm text-slate-400">Preparing the report…</p>}
-      {message && <p className="mt-3 rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm">{message}</p>}
+      {message && <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{message}</p>}
     </section>
   );
 }
@@ -405,7 +405,7 @@ export function TeamPage() {
       <p className="mt-2 text-sm text-slate-400">Shared invites require a Laboratory / Team plan. Enterprise SSO is not configured.</p>
       <form onSubmit={invite} className="mt-4 flex gap-2">
         <input value={email} onChange={(event) => setEmail(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="colleague@lab.org" />
-        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink">Store invite</button>
+        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent">Store invite</button>
       </form>
       {message && <p className="mt-3 text-sm">{message}</p>}
     </section>
@@ -467,7 +467,7 @@ export function BillingPage() {
         </select>
       </label>
       <div className="mt-4 flex gap-2">
-        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink" onClick={() => checkout("stripe")}>Stripe checkout</button>
+        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent" onClick={() => checkout("stripe")}>Stripe checkout</button>
         <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => checkout("razorpay")}>Pay with Razorpay</button>
       </div>
       <p className="mt-3 text-sm">
@@ -553,7 +553,7 @@ export function AccountPage() {
           <span>When creating an account: I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
         </label>
         <div className="flex gap-2">
-          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-ink" onClick={() => submit("/auth/register")}>Create account</button>
+          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent" onClick={() => submit("/auth/register")}>Create account</button>
           <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => submit("/auth/login")}>Sign in</button>
         </div>
         <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={saveProject}>Save current research</button>
