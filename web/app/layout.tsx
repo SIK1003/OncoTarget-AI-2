@@ -6,9 +6,20 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk" });
 
+const DESCRIPTION = "Free early-access workspace that turns a cancer-research question into sourced targets, biomarkers, 3D structures, pathways and drug-gene records.";
+
 export const metadata: Metadata = {
-  title: "OncoTarget AI",
-  description: "Literature-backed cancer target and biomarker research workspace.",
+  metadataBase: new URL("https://oncotarget-ai.vercel.app"),
+  title: "OncoTarget AI: cancer target and biomarker research",
+  description: DESCRIPTION,
+  openGraph: {
+    title: "OncoTarget AI: cancer target and biomarker research",
+    description: DESCRIPTION,
+    url: "https://oncotarget-ai.vercel.app",
+    siteName: "OncoTarget AI",
+    type: "website",
+  },
+  twitter: { card: "summary", title: "OncoTarget AI", description: DESCRIPTION },
 };
 
 // Runs before the page paints so a saved or system theme never flashes the wrong colours.
