@@ -413,26 +413,81 @@ export function TeamPage() {
   );
 }
 
+type PlanInfo = {
+  id?: string;
+  name: string;
+  monthly_searches: number;
+  monthly_structures: number;
+  monthly_reports: number;
+  max_results: number;
+  molecular: boolean;
+  pathways: boolean;
+  team: boolean;
+  price_inr: number | null;
+  price_usd: number | null;
+  status?: string;
+  expires_at?: string | null;
+};
+type Entitlements = {
+  authenticated: boolean;
+  email: string | null;
+  plan: PlanInfo;
+  usage: { period: string; searches: number; structures: number; reports: number };
+};
+type PlanList = {
+  plans: Record<string, PlanInfo>;
+  providers: { stripe_configured: boolean; razorpay_configured: boolean };
+};
+
+const UNLIMITED_FROM = 1_000_000;
+const money = (minor: number, currency: "USD" | "INR") =>
+  new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100);
+
+function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
+  const unlimited = limit >= UNLIMITED_FROM;
+  const share = unlimited ? 0 : Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
+  const tone = share >= 100 ? "bg-danger" : share >= 80 ? "bg-warn" : "bg-tide";
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-sm">
+        <span>{label}</span>
+        <span className="text-slate-400">{unlimited ? `${used} used · unlimited` : `${used} of ${limit} used`}</span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-fg/10" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={unlimited ? undefined : limit} aria-valuenow={used}>
+        <div className={`h-full rounded-full transition-all duration-500 ${tone}`} style={{ width: unlimited ? "0%" : `${Math.max(share, used > 0 ? 3 : 0)}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export function BillingPage() {
-  const [plans, setPlans] = useState<string>("");
-  const [usage, setUsage] = useState<string>("");
+  const [catalog, setCatalog] = useState<PlanList | null>(null);
+  const [mine, setMine] = useState<Entitlements | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(true);
+  const [busy, setBusy] = useState("");
   const [plan, setPlan] = useState<"pro" | "team">("pro");
   useEffect(() => {
-    apiGet<unknown>("/billing/plans").then((body) => setPlans(JSON.stringify(body, null, 2))).catch((exc: Error) => setPlans(exc.message));
-    apiGet<unknown>("/billing/entitlements").then((body) => setUsage(JSON.stringify(body, null, 2))).catch((exc: Error) => setUsage(exc.message));
+    apiGet<PlanList>("/billing/plans").then(setCatalog).catch((exc: Error) => setLoadError(exc.message));
+    apiGet<Entitlements>("/billing/entitlements").then(setMine).catch((exc: Error) => setLoadError(exc.message));
   }, []);
+  function notify(text: string, success: boolean) {
+    setOk(success);
+    setMessage(text);
+  }
   async function cancel() {
     if (!window.confirm("Cancel renewal of your subscription?")) return;
     try {
       const result = await apiPost<{ message: string }>("/billing/cancel", {});
-      setMessage(result.message);
+      notify(result.message, true);
     } catch (exc) {
-      setMessage(exc instanceof Error ? exc.message : "Cancellation failed.");
+      notify(exc instanceof Error ? exc.message : "Cancellation failed.", false);
     }
   }
   async function checkout(provider: "stripe" | "razorpay") {
     setMessage("");
+    setBusy(provider);
     try {
       const result = await apiPost<{
         url?: string;
@@ -448,35 +503,126 @@ export function BillingPage() {
       }
       if (provider === "razorpay" && result.order_id && result.key_id) {
         await openRazorpayCheckout(result);
-        setMessage("Complete the Razorpay window. The plan stays unchanged until Razorpay confirms the payment to the server.");
+        notify("Complete the Razorpay window. The plan stays unchanged until Razorpay confirms the payment to the server.", true);
         return;
       }
-      setMessage("Checkout did not return a payment session.");
+      notify("Checkout did not return a payment session.", false);
     } catch (exc) {
-      setMessage(exc instanceof Error ? exc.message : "Checkout unavailable.");
+      notify(exc instanceof Error ? exc.message : "Checkout unavailable.", false);
+    } finally {
+      setBusy("");
     }
   }
+
+  const current = mine?.plan;
+  const isOwner = current?.id === "owner";
+  const providers = catalog?.providers;
+  const ordered = ["free", "pro", "team", "enterprise"].filter((id) => catalog?.plans[id]);
+  // Until a payment provider is configured the product is in early access and paid plans are only previewed.
+  const paymentsLive = !!(providers?.stripe_configured || providers?.razorpay_configured);
+
   return (
     <section>
       <h1 className="font-display text-3xl">Subscription and usage</h1>
-      <p className="mt-2 max-w-3xl text-sm text-slate-400">Plan state is read from the server. Card numbers are never stored. Without provider keys, checkout stays unavailable.</p>
-      <label className="mt-4 block text-sm">
-        Plan
-        <select value={plan} onChange={(event) => setPlan(event.target.value as "pro" | "team")} className="ml-2 rounded-lg border border-line bg-panel px-2 py-1">
-          <option value="pro">Pro Researcher</option>
-          <option value="team">Laboratory / Team</option>
-        </select>
-      </label>
-      <div className="mt-4 flex gap-2">
-        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent" onClick={() => checkout("stripe")}>Stripe checkout</button>
-        <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => checkout("razorpay")}>Pay with Razorpay</button>
-      </div>
-      <p className="mt-3 text-sm">
-        <button className="underline" onClick={cancel}>Cancel renewal</button> · <a className="underline" href="/legal/refunds">Cancellation and refunds</a>
-      </p>
-      {message && <p className="mt-3 text-sm">{message}</p>}
-      <pre className="mt-4 overflow-auto rounded-xl border border-line bg-panel p-3 text-xs">{usage}</pre>
-      <pre className="mt-4 overflow-auto rounded-xl border border-line bg-panel p-3 text-xs">{plans}</pre>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">Your plan is read from the server and enforced there. Card numbers are never stored.</p>
+      {loadError && <ErrorNote text={loadError} className="mt-4" />}
+
+      {mine && current && (
+        <div className="mt-6">
+        <Card title="Your plan" hint={mine.authenticated ? `Signed in as ${mine.email}` : "You are not signed in."}>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-display text-2xl">{current.name}</span>
+            <span className="rounded-full bg-tide/15 px-2.5 py-0.5 text-xs font-medium text-tide">{isOwner ? "Lifetime" : current.status || "active"}</span>
+            {!isOwner && current.expires_at && <span className="text-xs text-slate-400">Renews or ends {current.expires_at.slice(0, 10)}</span>}
+          </div>
+          {!mine.authenticated ? (
+            <p className="text-sm">
+              <a className="underline" href="/account">Sign in</a> to see your usage and choose a plan.
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Meter label="Searches" used={mine.usage.searches} limit={current.monthly_searches} />
+              <Meter label="Structures" used={mine.usage.structures} limit={current.monthly_structures} />
+              <Meter label="Reports" used={mine.usage.reports} limit={current.monthly_reports} />
+            </div>
+          )}
+          <p className="text-xs text-slate-500">Usage period {mine.usage.period}. Counters reset each month.</p>
+        </Card>
+        </div>
+      )}
+
+      {catalog && !isOwner && (
+        <>
+          <h2 className="mt-8 font-display text-xl">{paymentsLive ? "Choose a plan" : "Plans"}</h2>
+          {!paymentsLive && (
+            <p className="mt-2 max-w-2xl rounded-lg border border-tide/40 bg-tide/10 p-3 text-sm">
+              <strong className="font-semibold">Early access.</strong> OncoTarget AI is a free research tool while we collect feedback. The paid plans below show what is planned and cannot be bought yet.
+            </p>
+          )}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {ordered.map((id) => {
+              const item = catalog.plans[id];
+              const here = current?.id === id;
+              const buyable = id === "pro" || id === "team";
+              const picked = buyable && paymentsLive && plan === id;
+              return (
+                <article key={id} className={`flex flex-col rounded-2xl border bg-panel p-5 ${picked ? "border-tide ring-1 ring-tide/40" : "border-line"}`}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg">{item.name}</h3>
+                    {here && <span className="rounded-full bg-tide/15 px-2 py-0.5 text-xs text-tide">Current</span>}
+                  </div>
+                  <p className="mt-3 font-display text-3xl">
+                    {item.price_usd === null ? "Custom" : item.price_usd === 0 ? "Free" : money(item.price_usd, "USD")}
+                    {item.price_usd ? <span className="ml-1 text-sm font-normal text-slate-400">/ month</span> : null}
+                  </p>
+                  {item.price_inr ? <p className="text-xs text-slate-400">or {money(item.price_inr, "INR")} with Razorpay</p> : <p className="text-xs">&nbsp;</p>}
+                  <ul className="mt-4 grid gap-1.5 text-sm text-slate-300">
+                    <li>{item.monthly_searches} searches a month</li>
+                    <li>{item.monthly_structures} structure lookups</li>
+                    <li>{item.monthly_reports} reports</li>
+                    <li>Up to {item.max_results} papers per search</li>
+                    <li>Molecular and pathway tools</li>
+                    <li className={item.team ? "" : "text-slate-500"}>{item.team ? "Team workspace" : "No team workspace"}</li>
+                  </ul>
+                  <div className="mt-5 flex-1" />
+                  {buyable && !paymentsLive ? (
+                    <p className="text-center text-xs text-slate-400">Coming soon</p>
+                  ) : buyable ? (
+                    <button type="button" disabled={here} className={picked ? strong : plain} onClick={() => setPlan(id as "pro" | "team")}>
+                      {here ? "Current plan" : picked ? "Selected" : "Select"}
+                    </button>
+                  ) : id === "free" ? (
+                    <p className="text-center text-xs text-slate-400">{here ? "You are on this plan" : "Included with every account"}</p>
+                  ) : (
+                    <p className="text-center text-xs text-slate-400">Priced to your needs. Contact support.</p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+
+          {paymentsLive && (
+          <div className="mt-6">
+          <Card title={`Pay for ${catalog.plans[plan]?.name || "your plan"}`} hint="Stripe renews monthly. Razorpay is a one-time payment for one billing period.">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button className={strong} disabled={!!busy || !providers?.stripe_configured} onClick={() => checkout("stripe")}>
+                {busy === "stripe" ? <Spinner /> : "Pay with Stripe"}
+              </button>
+              <button className={plain} disabled={!!busy || !providers?.razorpay_configured} onClick={() => checkout("razorpay")}>
+                {busy === "razorpay" ? <Spinner /> : "Pay with Razorpay"}
+              </button>
+            </div>
+            <Notice text={message} ok={ok} />
+            <p className="text-sm">
+              <button className="underline hover:text-tide" onClick={cancel}>Cancel renewal</button> · <a className="underline hover:text-tide" href="/legal/refunds">Cancellation and refunds</a>
+            </p>
+          </Card>
+          </div>
+          )}
+        </>
+      )}
+
+      {isOwner && <p className="mt-6 max-w-2xl text-sm text-slate-400">This account has owner access: every feature, no monthly limits and nothing to buy.</p>}
     </section>
   );
 }

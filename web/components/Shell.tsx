@@ -57,7 +57,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <button className="rounded-md border border-line px-3 py-1 text-sm md:hidden" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
             Menu
           </button>
-          <p className="hidden text-xs uppercase tracking-[0.16em] text-slate-400 sm:block">Research workstation</p>
+          <p className="hidden items-center gap-2 text-xs uppercase tracking-[0.16em] text-slate-400 sm:flex">
+            Research workstation
+            <span className="rounded-full border border-tide/50 bg-tide/10 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-tide">Early access</span>
+          </p>
           <div className="flex items-center gap-4">
             <ThemeToggle />
             <Link href="/legal/terms" className="text-xs text-slate-400 underline hover:text-fg">Terms</Link>
