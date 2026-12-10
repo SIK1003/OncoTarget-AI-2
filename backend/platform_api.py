@@ -460,8 +460,20 @@ def register_platform(app: FastAPI) -> None:
     def team_invite(body: TeamInvite, request: Request) -> Dict[str, Any]:
         user = require_user(request)
         enforce_quota(request, 1, "team", always=True)
+        rate_limit(request, "mail:" + user["sub"])
         saved = record_invite(user["sub"], body.email)
-        saved["note"] = "The invite is stored. Email is not sent until an email provider is configured."
+        if not mailer.configured():
+            saved["note"] = "The invite is stored. Email is not sent until an email provider is configured."
+            return saved
+        inviter = str(user.get("email") or "A colleague")
+        sent = mailer.send(
+            saved["email"], "You are invited to OncoTarget AI",
+            f"{inviter} invited you to the OncoTarget AI research workspace.\n\n"
+            f"Create a free account with this email address:\n\n{mailer.web_url()}/account\n\n"
+            "If you were not expecting this, ignore this message.\n")
+        saved["email_delivery"] = "sent" if sent else "failed"
+        saved["note"] = ("The invite is stored and an email was sent."
+                         if sent else "The invite is stored, but the email could not be sent.")
         return saved
 
     @app.post("/research/report")
