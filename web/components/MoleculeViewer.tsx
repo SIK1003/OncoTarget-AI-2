@@ -138,8 +138,8 @@ export function MoleculeViewer({ pdbId, ligandIds, onPick }: Props) {
   }, [mode, surface, ligandIds.join("|")]);
 
   return (
-    <div className="dark rounded-2xl border border-line bg-[#0b1220] text-fg">
-      <div className="flex flex-wrap gap-2 border-b border-line p-3 text-xs">
+    <div className="dark isolate overflow-hidden rounded-2xl border border-line bg-[#0b1220] text-fg">
+      <div className="relative z-10 flex flex-wrap gap-2 border-b border-line bg-[#0b1220] p-3 text-xs">
         {(["cartoon", "stick", "sphere", "line"] as const).map((item) => (
           <button key={item} className={`rounded-full px-3 py-1 ${mode === item ? "bg-tide text-on-accent" : "bg-fg/5"}`} onClick={() => setMode(item)}>
             {item}
@@ -166,7 +166,7 @@ export function MoleculeViewer({ pdbId, ligandIds, onPick }: Props) {
           Full screen
         </button>
       </div>
-      <div ref={host} className="h-[460px] w-full" />
+      <div ref={host} className="relative h-[460px] w-full overflow-hidden" style={{ position: "relative" }} />
       <p className="border-t border-line px-3 py-2 text-xs text-slate-400">{status}</p>
     </div>
   );
