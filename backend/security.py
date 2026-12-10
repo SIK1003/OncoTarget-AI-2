@@ -277,7 +277,46 @@ def issue_token(user_id: str, email: str) -> str:
                   "exp": int(time.time()) + 7 * 24 * 3600})
 
 
+OWNER_PLAN: Dict[str, Any] = {
+    "name": "Owner (developer)",
+    "monthly_searches": 10_000_000,
+    "monthly_structures": 10_000_000,
+    "monthly_reports": 10_000_000,
+    "max_results": 50,
+    "molecular": True,
+    "pathways": True,
+    "team": True,
+    "price_inr": 0,
+    "price_usd": 0,
+}
+
+
+def owner_emails() -> set:
+    """Addresses with lifetime free access, from ONCOTARGET_OWNER_EMAILS (comma separated)."""
+    raw = os.environ.get("ONCOTARGET_OWNER_EMAILS", "")
+    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+
+
+def is_owner(user_id: Optional[str]) -> bool:
+    """True for a listed address whose email has been confirmed.
+
+    Confirmation matters: without it, anyone could register a listed address first and take the access.
+    """
+    owners = owner_emails()
+    if not user_id or not owners:
+        return False
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT u.email AS email, s.verified_at AS verified_at FROM users u "
+            "LEFT JOIN account_state s ON s.user_id = u.id WHERE u.id = ?", (user_id,)).fetchone()
+    return bool(row and row["verified_at"] and str(row["email"]).strip().lower() in owners)
+
+
 def current_plan(user_id: Optional[str]) -> Dict[str, Any]:
+    if is_owner(user_id):
+        plan = dict(OWNER_PLAN)
+        plan.update(id="owner", status="active", expires_at=None)
+        return plan
     plan_id = "free"
     status = "active"
     expires_at = None

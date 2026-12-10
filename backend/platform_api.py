@@ -293,6 +293,8 @@ def register_platform(app: FastAPI) -> None:
         if mailer.configured() and not accounts.is_verified(user["sub"]):
             raise HTTPException(status_code=403, detail="Confirm your email address before buying a plan.")
         current = entitlement_view(request)["plan"]
+        if current["id"] == "owner":
+            raise HTTPException(status_code=400, detail="This account has owner access. No purchase is needed.")
         if body.provider == "stripe" and current["id"] != "free" and not current.get("expires_at"):
             raise HTTPException(status_code=409, detail="A subscription is already active. Cancel it before buying another.")
         plan = PLANS[body.plan]
