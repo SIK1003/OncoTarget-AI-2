@@ -132,15 +132,18 @@ export function EnrichmentExplorer() {
                 {result.name}: {result.status === "ok" ? `${result.records.length} of ${result.total ?? result.records.length} records` : result.status}
               </summary>
               {result.message && <p className="mt-2 text-sm text-slate-300">{result.message}</p>}
-              <div className="mt-2 space-y-2">
+              <div className="mt-3 divide-y divide-line">
                 {result.records.map((record, index) => (
-                  <p key={index} className="border-t border-line pt-2 text-xs leading-5">
+                  <dl key={index} className="grid gap-x-4 gap-y-1 py-2 text-xs leading-5 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
                     {Object.entries(record)
                       .filter(([, value]) => value !== null && value !== "" && !(Array.isArray(value) && value.length === 0))
                       .map(([key, value]) => (
-                        <span key={key} className="mr-3"><span className="text-slate-500">{key.replace(/_/g, " ")}: </span>{show(value)}</span>
+                        <div key={key} className="min-w-0">
+                          <dt className="text-[11px] uppercase tracking-wide text-slate-500">{key.replace(/_/g, " ")}</dt>
+                          <dd className="break-words">{show(value)}</dd>
+                        </div>
                       ))}
-                  </p>
+                  </dl>
                 ))}
               </div>
               <p className="mt-2 text-xs text-slate-500">{result.attribution} <a className="underline" href={result.url} target="_blank" rel="noreferrer">Source</a></p>

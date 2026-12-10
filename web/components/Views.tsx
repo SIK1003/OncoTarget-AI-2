@@ -150,7 +150,7 @@ export function MolecularExplorer() {
     <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div>
         <h1 className="font-display text-3xl">Molecular explorer</h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-400">Type a gene symbol such as EGFR, then resolve. A structure appears only after UniProt and PDBe confirm that gene. The API must be running on port 8000.</p>
+        <p className="mt-2 max-w-2xl text-sm text-slate-400">Type a gene symbol such as EGFR, then resolve. A structure appears only after UniProt and PDBe confirm that gene.</p>
         <form onSubmit={resolve} className="mt-4 flex flex-wrap gap-2">
           <input value={gene} onChange={(event) => setGene(event.target.value)} className="min-w-48 rounded-lg border border-line bg-panel px-3 py-2" placeholder="EGFR" />
           <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent">Resolve structure</button>
@@ -737,18 +737,79 @@ export function AccountPage() {
   );
 }
 
+type Metrics = Record<string, unknown>;
+const words = (key: string) => { const t = key.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+function MetricCard({ name, m }: { name: string; m: Record<string, unknown> }) {
+  const measured = m.measured === true;
+  const rate = typeof m.rate === "number" ? m.rate : null;
+  const num = m.numerator ?? m.valid;
+  const den = m.denominator ?? m.records;
+  return (
+    <div className="rounded-xl border border-line bg-panel p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{words(name)}</h3>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${measured ? "bg-tide/15 text-tide" : "bg-fg/10 text-slate-400"}`}>
+          {measured ? "Measured" : "Not measured"}
+        </span>
+      </div>
+      {measured && rate !== null && (
+        <>
+          <p className="mt-3 font-display text-3xl">{Math.round(rate * 1000) / 10}%</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fg/10"><div className="h-full rounded-full bg-tide" style={{ width: `${Math.min(100, Math.max(0, rate * 100))}%` }} /></div>
+        </>
+      )}
+      {measured && num !== undefined && den !== undefined && <p className="mt-2 text-xs text-slate-400">{String(num)} of {String(den)}</p>}
+      {!measured && typeof m.reason === "string" && <p className="mt-3 text-xs leading-5 text-slate-400">{m.reason}</p>}
+    </div>
+  );
+}
+
 export function QualityPage() {
-  const [body, setBody] = useState("Measuring…");
+  const [data, setData] = useState<Metrics | null>(null);
+  const [error, setError] = useState("");
   useEffect(() => {
-    apiGet<unknown>("/quality/metrics")
-      .then((result) => setBody(JSON.stringify(result, null, 2)))
-      .catch((exc: Error) => setBody(exc.message));
+    apiGet<Metrics>("/quality/metrics").then(setData).catch((exc: Error) => setError(exc.message));
   }, []);
+  const entries = data ? Object.entries(data) : [];
+  const metrics = entries.filter(([, v]) => v && typeof v === "object" && !Array.isArray(v));
+  const counts = entries.filter(([, v]) => typeof v === "number" || typeof v === "boolean");
+  const notes = entries.filter(([, v]) => Array.isArray(v));
   return (
     <section>
       <h1 className="font-display text-3xl">Validation metrics</h1>
       <p className="mt-2 max-w-3xl text-sm text-slate-400">Figures come from the labeled fixture when the API runs the measurement. Unlabeled precision and recall stay unmeasured.</p>
-      <pre className="mt-4 overflow-auto rounded-xl border border-line bg-panel p-4 text-xs">{body}</pre>
+      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {!data && !error && <p className="mt-4 text-sm text-slate-400">Measuring…</p>}
+      {data && (
+        <div className="mt-6 space-y-6">
+          {counts.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {counts.map(([k, v]) => (
+                <div key={k} className="rounded-xl border border-line bg-panel p-4">
+                  <p className="text-xs text-slate-400">{words(k)}</p>
+                  <p className="mt-1 font-display text-2xl">{typeof v === "boolean" ? (v ? "Yes" : "No") : String(v)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {metrics.length > 0 && (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {metrics.map(([k, v]) => <MetricCard key={k} name={k} m={v as Record<string, unknown>} />)}
+            </div>
+          )}
+          {notes.map(([k, v]) => (
+            <div key={k} className="rounded-xl border border-line bg-panel p-4">
+              <h3 className="text-sm font-semibold">{words(k)}</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-300">{(v as unknown[]).map((n, i) => <li key={i}>{String(n)}</li>)}</ul>
+            </div>
+          ))}
+          <details className="text-xs text-slate-400">
+            <summary className="cursor-pointer">Show raw data</summary>
+            <pre className="mt-2 overflow-auto rounded-xl border border-line bg-panel p-4">{JSON.stringify(data, null, 2)}</pre>
+          </details>
+        </div>
+      )}
     </section>
   );
 }
