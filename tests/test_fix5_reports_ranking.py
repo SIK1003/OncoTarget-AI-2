@@ -63,6 +63,7 @@ def test_changed_content_is_marked_unverified(client, tamper):
 def test_production_refuses_unverified_content_without_billing(client, monkeypatch):
     result = analyse(client)
     monkeypatch.setenv("ONCOTARGET_ENV", "production")
+    monkeypatch.setenv("ONCOTARGET_REQUIRE_LOGIN", "false")  # this test is about report integrity, not sign-in
     assert report(client, result).status_code == 200
     result["query"] = "invented"
     assert report(client, result).status_code == 409

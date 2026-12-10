@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { apiGet } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
+import { ErrorNote } from "@/components/ui";
 
 type SourceInfo = { id: string; name: string; licence: string; url: string; enabled: boolean; disabled_reason: string };
 type Result = {
@@ -113,7 +114,7 @@ export function EnrichmentExplorer() {
         <input value={drug} onChange={(event) => setDrug(event.target.value)} className={field} placeholder="Drug, e.g. osimertinib" />
         <button disabled={busy || !gene.trim() || !drug.trim()} className={strong}>Check this drug against the gene</button>
       </form>
-      {error && <p className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{error}</p>}
+      {error && <ErrorNote text={error || ""} />}
       {check && (
         <p className="rounded-lg border border-line bg-panel p-3 text-sm">
           {VERDICTS[check.status] || check.status}

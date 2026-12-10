@@ -357,6 +357,16 @@ def _metered_applies(request: Optional[Request], always: bool) -> bool:
     return always or _production() or request.headers.get("x-oncotarget-client") == "web"
 
 
+def login_required() -> bool:
+    """Research needs an account on a public deployment. ONCOTARGET_REQUIRE_LOGIN=false turns it off."""
+    setting = os.environ.get("ONCOTARGET_REQUIRE_LOGIN", "").strip().lower()
+    if setting in {"false", "0", "no", "off"}:
+        return False
+    if setting in {"true", "1", "yes", "on"}:
+        return True
+    return _production()
+
+
 def enforce_quota(request: Optional[Request], max_results: int, kind: str, always: bool = False) -> int:
     """Rate limit and plan feature checks. Monthly counters are handled by metered().
 
@@ -365,6 +375,9 @@ def enforce_quota(request: Optional[Request], max_results: int, kind: str, alway
     if not _metered_applies(request, always):
         return max_results
     user = user_from_request(request)
+    if user is None and login_required():
+        # Rejected before any database or PubMed work, so anonymous traffic costs almost nothing.
+        raise HTTPException(status_code=401, detail="Sign in or create a free account to run research.")
     # Signed-in callers get their own bucket, so users behind one server or NAT do not share it.
     rate_limit(request, subject_for(request, user))
     plan = current_plan(user["sub"] if user else None)

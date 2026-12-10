@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { ManageAccount } from "@/components/Account";
-import { Card, Notice, PasswordField, Spinner, field, plain, strong } from "@/components/ui";
+import { Card, ErrorNote, Notice, PasswordField, Spinner, field, plain, strong } from "@/components/ui";
 import { MoleculeViewer } from "@/components/MoleculeViewer";
 import { apiBase, apiGet, apiPost, authHeaders, saveToken } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
@@ -274,7 +274,7 @@ export function PathwayExplorer() {
           </button>
         </form>
       )}
-      {error && <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{error}</p>}
+      {error && <ErrorNote text={error || ""} className="mt-3" />}
       {data && <p className="mt-3 text-sm">{data.message}</p>}
       {data && (data.edges || []).length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-field p-3">

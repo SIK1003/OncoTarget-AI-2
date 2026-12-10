@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiGet, loadAnalysis, pushHistory, readHistory, saveAnalysis } from "@/lib/api";
 import { Analysis, Finding, TargetRow, scoreText } from "@/lib/types";
+import { ErrorNote } from "@/components/ui";
 
 const EXAMPLES = [
   "Identify potential therapeutic targets in EGFR-mutant non-small-cell lung cancer.",
@@ -104,7 +105,7 @@ export function Workspace() {
               ))}
             </div>
           )}
-          {error && <p className="mt-4 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{error}</p>}
+          {error && <ErrorNote text={error || ""} className="mt-4" />}
         </form>
 
         {analysis && (

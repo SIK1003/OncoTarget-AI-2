@@ -66,3 +66,20 @@ export function Group({ label, children }: { label: string; children: React.Reac
     </div>
   );
 }
+
+// Red error box. When the API says sign-in is needed, it also offers a link to the account page.
+export function ErrorNote({ text, className = "" }: { text: string; className?: string }) {
+  if (!text) return null;
+  const needsSignIn = /sign in/i.test(text);
+  return (
+    <p role="alert" className={`rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm ${className}`}>
+      {text}
+      {needsSignIn && (
+        <>
+          {" "}
+          <a href="/account" className="font-medium underline">Go to Account</a>
+        </>
+      )}
+    </p>
+  );
+}
