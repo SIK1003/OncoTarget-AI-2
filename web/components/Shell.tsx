@@ -20,18 +20,6 @@ const LINKS = [
   ["Validation metrics", "/quality"],
 ];
 
-function Mark() {
-  // A target ring with one highlighted point: the thing the research is looking for.
-  return (
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
-      <circle cx="16" cy="16" r="13" fill="none" stroke="rgb(var(--tide))" strokeWidth="2" />
-      <circle cx="16" cy="16" r="7" fill="none" stroke="rgb(var(--tide))" strokeWidth="1.5" opacity="0.6" />
-      <path d="M16 1v6M16 25v6M1 16h6M25 16h6" stroke="rgb(var(--tide))" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="21.5" cy="11" r="2.6" fill="rgb(var(--citron))" />
-    </svg>
-  );
-}
-
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -41,10 +29,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* "dark" keeps the sidebar a deep navy in both themes. */}
       <aside className={`dark ${open ? "block" : "hidden"} border-b border-line bg-panel text-fg md:block md:h-screen md:overflow-y-auto md:border-b-0 md:border-r`}>
         <div className="px-5 py-6">
-          <div className="flex items-center gap-3">
-            <Mark />
-            <div className="font-display text-2xl leading-none tracking-tight">OncoTarget AI</div>
-          </div>
+          <div className="font-display text-lg font-semibold tracking-tight">OncoTarget AI</div>
           <p className="mt-3 text-xs leading-5 text-slate-400">
             Literature-backed target and biomarker research. Not a clinical decision system.
           </p>
@@ -78,7 +63,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/legal/terms" className="text-xs text-slate-400 underline hover:text-fg">Terms</Link>
           </div>
         </header>
-        <main className="px-4 py-6 md:flex-1 md:overflow-y-auto md:px-8">{children}</main>
+        <main className="px-4 py-6 md:flex-1 md:overflow-y-auto md:px-8">
+          <div key={path} className="page-in">{children}</div>
+        </main>
       </div>
     </div>
   );

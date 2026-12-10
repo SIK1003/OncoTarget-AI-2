@@ -68,12 +68,6 @@ a {
   color: inherit;
 }
 
-/* Serif display face has one weight; stop the browser faking bold. */
-.font-display {
-  font-synthesis: none;
-  letter-spacing: -0.005em;
-}
-
 .bg-panel {
   box-shadow: var(--card-shadow);
 }
@@ -100,13 +94,65 @@ input[type="checkbox"] {
   accent-color: rgb(var(--tide));
 }
 
+/* Interaction feedback: buttons respond to hover and press. */
 button {
-  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, transform 100ms ease, filter 150ms ease;
+}
+
+button:not(:disabled):not([aria-pressed]):hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):active {
+  transform: translateY(0) scale(0.98);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  transition: color 150ms ease;
+}
+
+/* Cards and result rows lift their border when the pointer is over them. */
+article,
+.bg-panel {
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+article:hover {
+  border-color: rgb(var(--tide) / 0.45);
+}
+
+/* Each page eases in when you move between sections. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-in {
+  animation: page-in 260ms ease-out both;
+}
+
+/* Colours glide when the theme is switched (class added briefly by the toggle). */
+.theme-anim,
+.theme-anim *,
+.theme-anim *::before,
+.theme-anim *::after {
+  transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease, fill 250ms ease, stroke 250ms ease !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
     scroll-behavior: auto !important;
   }
 }

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { ManageAccount } from "@/components/Account";
+import { Card, Notice, PasswordField, Spinner, field, plain, strong } from "@/components/ui";
 import { MoleculeViewer } from "@/components/MoleculeViewer";
 import { apiBase, apiGet, apiPost, authHeaders, saveToken } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
@@ -518,49 +519,73 @@ export function AccountPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const analysis = useStoredAnalysis();
+  function notify(text: string, success: boolean) {
+    setOk(success);
+    setMessage(text);
+  }
   async function submit(path: "/auth/register" | "/auth/login") {
+    setBusy(true);
+    setMessage("");
     try {
       const body = path === "/auth/register" ? { email, password, accept_terms: accepted } : { email, password };
       const result = await apiPost<{ token: string; email: string; verification_sent?: boolean }>(path, body);
       saveToken(result.token);
-      setMessage(`Signed in as ${result.email}. The token is kept in this browser and sent to the API.${result.verification_sent ? " Check your email to confirm the address." : ""}`);
+      notify(`Signed in as ${result.email}. The token is kept in this browser and sent to the API.${result.verification_sent ? " Check your email to confirm the address." : ""}`, true);
     } catch (exc) {
-      setMessage(exc instanceof Error ? exc.message : "Authentication failed.");
+      notify(exc instanceof Error ? exc.message : "Authentication failed.", false);
+    } finally {
+      setBusy(false);
     }
   }
   async function saveProject() {
     if (!analysis?.query) {
-      setMessage("There is no research session to save.");
+      notify("There is no research session to save.", false);
       return;
     }
+    setBusy(true);
     try {
       await apiPost("/projects", { name: analysis.query.slice(0, 80), query: analysis.query, payload: { papers_found: analysis.papers_found, targets_found: analysis.targets_found } });
-      setMessage("Project saved on the server.");
+      notify("Project saved on the server.", true);
     } catch (exc) {
-      setMessage(exc instanceof Error ? exc.message : "Save failed.");
+      notify(exc instanceof Error ? exc.message : "Save failed.", false);
+    } finally {
+      setBusy(false);
     }
   }
   return (
     <section>
       <h1 className="font-display text-3xl">Account</h1>
-      <div className="mt-4 grid max-w-md gap-2">
-        <input value={email} onChange={(event) => setEmail(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="Email" />
-        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="Password, 10+ characters" />
-        <label className="flex items-start gap-2 text-xs text-slate-300">
-          <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
-          <span>When creating an account: I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
-        </label>
-        <div className="flex gap-2">
-          <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent" onClick={() => submit("/auth/register")}>Create account</button>
-          <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => submit("/auth/login")}>Sign in</button>
-        </div>
-        <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={saveProject}>Save current research</button>
-        {message && <p className="text-sm">{message}</p>}
-        <a className="text-xs underline" href="/account/forgot">Forgot password?</a>
+      <p className="mt-2 max-w-2xl text-sm text-slate-400">Sign in to save research, keep your plan and manage your data.</p>
+      <div className="mt-6 grid max-w-5xl items-start gap-6 lg:grid-cols-2">
+        <Card title="Sign in or create an account" hint="New here? Fill in the form and choose Create account.">
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit("/auth/login");
+            }}
+          >
+            <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={field} placeholder="Email" />
+            <PasswordField value={password} onChange={setPassword} placeholder="Password, 10+ characters" autoComplete="current-password" />
+            <label className="flex items-start gap-2 text-xs text-slate-300">
+              <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
+              <span>When creating an account: I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" disabled={busy} className={strong} onClick={() => submit("/auth/register")}>{busy ? <Spinner /> : "Create account"}</button>
+              <button type="submit" disabled={busy} className={plain}>Sign in</button>
+            </div>
+          </form>
+          <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
+          <Notice text={message} ok={ok} />
+          <a className="text-xs underline hover:text-tide" href="/account/forgot">Forgot password?</a>
+        </Card>
+        <ManageAccount />
       </div>
-      <ManageAccount />
       <p className="mt-6 text-sm"><a className="underline" href="/legal/privacy">Privacy</a> · <a className="underline" href="/legal/terms">Terms</a> · <a className="underline" href="/legal/refunds">Cancellation and refunds</a></p>
     </section>
   );

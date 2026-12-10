@@ -3,9 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { apiGet, apiPost, clearToken, saveToken } from "@/lib/api";
 
-const field = "rounded-lg border border-line bg-panel px-3 py-2";
-const plain = "rounded-full border border-line px-4 py-2 text-sm";
-const strong = "rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent";
+import { Card, Group, Notice, PasswordField, Spinner, field, plain, strong } from "@/components/ui";
 
 const reason = (exc: unknown) => (exc instanceof Error ? exc.message : "The request failed.");
 
@@ -13,13 +11,20 @@ export function ManageAccount() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   async function run(action: () => Promise<string>) {
     setMessage("");
+    setBusy(true);
     try {
+      setOk(true);
       setMessage(await action());
     } catch (exc) {
+      setOk(false);
       setMessage(reason(exc));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -62,19 +67,33 @@ export function ManageAccount() {
   });
 
   return (
-    <div className="mt-8 grid max-w-md gap-2 border-t border-line pt-6">
-      <h2 className="font-display text-xl">Manage account</h2>
-      <p className="text-xs text-slate-400">Sign in first.</p>
-      <input type="password" value={current} onChange={(event) => setCurrent(event.target.value)} className={field} placeholder="Current password" />
-      <input type="password" value={next} onChange={(event) => setNext(event.target.value)} className={field} placeholder="New password, 10+ characters" />
-      <button className={plain} onClick={changePassword}>Change password</button>
-      <button className={plain} onClick={verify}>Send email confirmation</button>
-      <button className={plain} onClick={exportData}>Download my data</button>
-      <button className={plain} onClick={signOut}>Sign out</button>
-      <button className={plain} onClick={signOutAll}>Sign out everywhere</button>
-      <button className="rounded-full border border-danger/60 px-4 py-2 text-sm text-danger" onClick={remove}>Delete account (needs current password)</button>
-      {message && <p className="text-sm">{message}</p>}
-    </div>
+    <Card title="Manage account" hint="Sign in first. These actions apply to the account you are signed in to.">
+      <Group label="Password">
+        <PasswordField value={current} onChange={setCurrent} placeholder="Current password" autoComplete="current-password" />
+        <PasswordField value={next} onChange={setNext} placeholder="New password, 10+ characters" autoComplete="new-password" />
+        <button className={plain} disabled={busy} onClick={changePassword}>{busy ? <Spinner /> : "Change password"}</button>
+      </Group>
+      <Group label="Your data and email">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button className={plain} disabled={busy} onClick={exportData}>Download my data</button>
+          <button className={plain} disabled={busy} onClick={verify}>Send email confirmation</button>
+        </div>
+      </Group>
+      <Group label="Sessions">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button className={plain} disabled={busy} onClick={signOut}>Sign out</button>
+          <button className={plain} disabled={busy} onClick={signOutAll}>Sign out everywhere</button>
+        </div>
+      </Group>
+      <div className="grid gap-2 rounded-xl border border-danger/40 bg-danger/5 p-4">
+        <p className="text-sm font-medium text-danger">Delete account</p>
+        <p className="text-xs text-slate-400">Removes the account and its saved projects. Enter your current password above first. This cannot be undone.</p>
+        <button className="rounded-full border border-danger/60 px-4 py-2 text-sm text-danger hover:bg-danger/10 disabled:opacity-60" disabled={busy} onClick={remove}>
+          Delete account
+        </button>
+      </div>
+      <Notice text={message} ok={ok} />
+    </Card>
   );
 }
 

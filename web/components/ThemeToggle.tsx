@@ -55,6 +55,9 @@ export function ThemeToggle() {
 
   function pick(next: Choice) {
     setChoice(next);
+    const root = document.documentElement;
+    root.classList.add("theme-anim");
+    window.setTimeout(() => root.classList.remove("theme-anim"), 350);
     apply(next);
     try {
       if (next === "system") window.localStorage.removeItem(KEY);
