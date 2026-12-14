@@ -73,8 +73,9 @@ def test_sign_in_attempts_are_rate_limited(tmp_path, monkeypatch):
     monkeypatch.setenv("ONCOTARGET_DB", str(tmp_path / "t.db"))
     from backend.main import app
     client = TestClient(app)
-    codes = [client.post("/auth/login", json={"email": "a@b.co", "password": "wrong-password"}).status_code
-             for _ in range(41)]
+    # A different address each time, so this exercises the per-network limit, not the per-account lockout.
+    codes = [client.post("/auth/login", json={"email": f"a{i}@b.co", "password": "wrong-password"}).status_code
+             for i in range(41)]
     assert codes == [401] * 40 + [429]
 
 

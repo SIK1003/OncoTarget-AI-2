@@ -22,7 +22,7 @@ from typing import Any, Dict, Iterable, Optional
 
 from fastapi import HTTPException, Request
 
-from backend import db
+from backend import db, passwords
 
 
 PLANS: Dict[str, Dict[str, Any]] = {
@@ -151,12 +151,9 @@ def _period() -> str:
     return f"{now.year:04d}-{now.month:02d}"
 
 
-def hash_password(password: str, salt: Optional[str] = None) -> tuple[str, str]:
-    if len(password) < 10:
-        raise HTTPException(status_code=400, detail="Password must be at least 10 characters.")
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000)
-    return digest.hex(), salt
+def hash_password(password: str, salt: Optional[str] = None, email: Optional[str] = None) -> tuple[str, str]:
+    passwords.check_strength(password, email)
+    return passwords.hash_new(password, salt)
 
 
 def assert_production_config() -> None:
@@ -233,7 +230,7 @@ def register_user(email: str, password: str) -> Dict[str, Any]:
     email = str(email or "").strip().lower()
     if "@" not in email or len(email) > 200:
         raise HTTPException(status_code=400, detail="A valid email is required.")
-    digest, salt = hash_password(password)
+    digest, salt = hash_password(password, email=email)
     user_id = secrets.token_hex(16)
     try:
         with connect() as conn:
@@ -253,15 +250,26 @@ def register_user(email: str, password: str) -> Dict[str, Any]:
 
 def authenticate(email: str, password: str) -> Dict[str, Any]:
     email = str(email or "").strip().lower()
+    passwords.throttle_check("signin", email)
     with connect() as conn:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-    # Hash even for unknown users, and never apply registration rules here:
+    # Take the same time for unknown users, and never apply registration rules here:
     # both would reveal which emails have accounts.
-    salt = row["password_salt"] if row is not None else "0" * 32
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 200_000).hex()
-    if row is None or not hmac.compare_digest(digest, row["password_hash"]):
+    if row is None:
+        passwords.spend_time_like_a_real_check(password)
+        ok = False
+    else:
+        ok = passwords.verify(password, row["password_salt"], row["password_hash"])
+    if not ok:
+        passwords.throttle_fail("signin", email)
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    passwords.throttle_clear("signin", email)
+    if passwords.needs_rehash(row["password_hash"]):
+        # Upgrade an older hash now that the password is in hand.
+        upgraded, _ = passwords.hash_new(password, row["password_salt"])
+        with connect() as conn:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?",
+                         (upgraded, row["id"], row["password_hash"]))
     audit(row["id"], "login", "login succeeded")
     return {"user_id": row["id"], "email": row["email"], "token": issue_token(row["id"], row["email"])}
 
@@ -274,7 +282,15 @@ def session_version(user_id: str) -> int:
 
 def issue_token(user_id: str, email: str) -> str:
     return _sign({"sub": user_id, "email": email, "sv": session_version(user_id),
-                  "exp": int(time.time()) + 7 * 24 * 3600})
+                  "exp": int(time.time()) + session_hours() * 3600})
+
+
+def session_hours() -> int:
+    """How long a sign-in lasts. ONCOTARGET_SESSION_HOURS overrides the 72-hour default (1 to 720)."""
+    try:
+        return min(720, max(1, int(os.environ.get("ONCOTARGET_SESSION_HOURS", "72"))))
+    except ValueError:
+        return 72
 
 
 OWNER_PLAN: Dict[str, Any] = {

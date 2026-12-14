@@ -9,6 +9,7 @@ from typing import Any, Dict
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field
 from backend import accounts, mailer
 from backend.authenticity import is_authentic, sign_result
 from backend.contradictions import collect_contradictions
+from backend.headers import SecurityHeadersMiddleware, validation_error
 from backend.limits import BodyLimitMiddleware
 from backend.pathways import resolve_pathways
 from backend.quality import measure
@@ -194,6 +196,9 @@ def register_platform(app: FastAPI) -> None:
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type", "X-OncoTarget-Client"],
     )
+    # Added last so it is outermost and covers every reply, including preflights and 413s.
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_exception_handler(RequestValidationError, validation_error)
 
     @app.post("/auth/register")
     def auth_register(body: RegisterBody, request: Request) -> Dict[str, Any]:

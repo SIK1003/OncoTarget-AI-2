@@ -13,7 +13,7 @@ from urllib.parse import quote
 import requests
 from fastapi import HTTPException
 
-from backend import db, mailer
+from backend import db, mailer, passwords
 from backend.security import (
     _expired, _now, audit, connect, current_plan, hash_password, issue_token, list_projects, session_version)
 
@@ -70,10 +70,12 @@ def _user(user_id: str) -> Dict[str, Any]:
 
 
 def _check_password(user: Dict[str, Any], password: str) -> None:
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", str(password).encode("utf-8"), user["password_salt"].encode("utf-8"), 200_000).hex()
-    if not hmac.compare_digest(digest, user["password_hash"]):
+    # Limit guesses here too: a stolen sign-in must not be enough to try passwords all day.
+    passwords.throttle_check("pwcheck", user["id"])
+    if not passwords.verify(password, user["password_salt"], user["password_hash"]):
+        passwords.throttle_fail("pwcheck", user["id"])
         raise HTTPException(status_code=401, detail="Password is incorrect.")
+    passwords.throttle_clear("pwcheck", user["id"])
 
 
 def record_terms(user_id: str) -> None:
@@ -121,7 +123,8 @@ def forgot_password(email: str) -> None:
 
 
 def _set_password(conn, user_id: str, password: str) -> None:
-    digest, salt = hash_password(password)
+    row = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    digest, salt = hash_password(password, email=row["email"] if row else None)
     conn.execute("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?", (digest, salt, user_id))
     _end_sessions(conn, user_id)
     conn.execute("DELETE FROM account_tokens WHERE user_id = ? AND purpose = 'reset'", (user_id,))
