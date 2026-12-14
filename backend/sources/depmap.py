@@ -9,21 +9,31 @@ from typing import Any, Dict, List
 from backend.sources.base import Source, env
 
 
+# A summary committed next to the code is found without any setting. DEPMAP_SUMMARY_PATH still wins.
+BUNDLED = Path(__file__).resolve().parents[1] / "data" / "depmap_summary.json"
+
+
+def _path() -> str:
+    configured = env("DEPMAP_SUMMARY_PATH")
+    if configured and Path(configured).is_file():
+        return configured
+    return str(BUNDLED) if BUNDLED.is_file() else ""
+
+
 @lru_cache(maxsize=2)
 def _load(path: str, modified: float) -> Dict[str, Any]:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _needs() -> str:
-    path = env("DEPMAP_SUMMARY_PATH")
-    if path and Path(path).is_file():
+    if _path():
         return ""
     return ("Download CRISPRGeneEffect.csv from a Broad DepMap public release, run "
-            "scripts/build_depmap_summary.py and set DEPMAP_SUMMARY_PATH.")
+            "scripts/build_depmap_summary.py and save the result as backend/data/depmap_summary.json.")
 
 
 def depmap(gene: str) -> List[Dict[str, Any]]:
-    path = Path(env("DEPMAP_SUMMARY_PATH"))
+    path = Path(_path())
     data = _load(str(path), path.stat().st_mtime)
     row = data["genes"].get(gene)
     return [{**row, "release": data.get("release"), "threshold": data.get("threshold"),

@@ -136,6 +136,15 @@ def test_signor_rows_and_unexpected_layout(monkeypatch):
     assert sources.REGISTRY["signor"].lookup("EGFR")["status"] == "unavailable"
 
 
+def test_depmap_uses_the_bundled_summary_when_no_path_is_set(tmp_path, monkeypatch):
+    bundled = tmp_path / "depmap_summary.json"
+    bundled.write_text(json.dumps({"release": "test", "threshold": -0.5, "genes": {"EGFR": {"cell_lines": 10, "dependent": 2}}}))
+    from backend.sources import depmap as depmap_module
+    monkeypatch.setattr(depmap_module, "BUNDLED", bundled)
+    record = sources.REGISTRY["depmap"].lookup("EGFR")["records"][0]
+    assert record["release"] == "test" and record["dependent"] == 2
+
+
 def test_depmap_summary_end_to_end(tmp_path, monkeypatch):
     effects = tmp_path / "effect.csv"
     effects.write_text("ModelID,EGFR (1956),KRAS (3845)\nA,-1.0,0.1\nB,0.0,\n", encoding="utf-8")
