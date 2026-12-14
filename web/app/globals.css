@@ -90,6 +90,12 @@ select:focus-visible {
   background: rgb(var(--tide) / 0.3);
 }
 
+/* One reveal control only: hide the browser's built-in eye (Edge) so the 10-second peek rules apply. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 input[type="checkbox"] {
   accent-color: rgb(var(--tide));
 }

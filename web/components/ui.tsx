@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export const field = "w-full rounded-lg border border-line bg-field px-3 py-2 text-sm placeholder:text-slate-500";
 export const plain = "rounded-full border border-line px-4 py-2 text-sm hover:border-tide/60 disabled:cursor-not-allowed disabled:opacity-60";
@@ -23,20 +23,49 @@ export function Notice({ text, ok }: { text: string; ok: boolean }) {
   );
 }
 
-export function PasswordField({ value, onChange, placeholder, autoComplete }: { value: string; onChange: (value: string) => void; placeholder: string; autoComplete: string }) {
+// Masked by default. "Show" is a deliberate, short peek: it hides again after 10 seconds,
+// when focus leaves the field, when the tab is hidden, and when the value is cleared.
+const PEEK_MS = 10_000;
+
+export function PasswordField({ value, onChange, placeholder, autoComplete, label }: { value: string; onChange: (value: string) => void; placeholder: string; autoComplete: "current-password" | "new-password"; label?: string }) {
   const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = window.setTimeout(() => setShown(false), PEEK_MS);
+    const hideWhenAway = () => {
+      if (document.hidden) setShown(false);
+    };
+    document.addEventListener("visibilitychange", hideWhenAway);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hideWhenAway);
+    };
+  }, [shown]);
+  useEffect(() => {
+    if (value === "") setShown(false);
+  }, [value]);
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setShown(false);
+      }}
+    >
       <input
         type={shown ? "text" : "password"}
         value={value}
         autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label={label ?? placeholder}
         onChange={(event) => onChange(event.target.value)}
         className={`${field} pr-16`}
         placeholder={placeholder}
       />
       <button
         type="button"
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => setShown((current) => !current)}
         aria-pressed={shown}
         aria-label={shown ? "Hide password" : "Show password"}

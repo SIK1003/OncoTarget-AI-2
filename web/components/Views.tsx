@@ -668,18 +668,25 @@ export function AccountPage() {
   const [ok, setOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [mode, setMode] = useState<"signin" | "register">("signin");
   const analysis = useStoredAnalysis();
   function notify(text: string, success: boolean) {
     setOk(success);
     setMessage(text);
   }
-  async function submit(path: "/auth/register" | "/auth/login") {
+  async function submit() {
+    const path = mode === "register" ? "/auth/register" : "/auth/login";
+    if (mode === "register" && !accepted) {
+      notify("Tick the box to accept the terms and privacy notice, then create the account.", false);
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
       const body = path === "/auth/register" ? { email, password, accept_terms: accepted } : { email, password };
       const result = await apiPost<{ token: string; email: string; verification_sent?: boolean }>(path, body);
       saveToken(result.token);
+      setPassword("");
       notify(`Signed in as ${result.email}. The token is kept in this browser and sent to the API.${result.verification_sent ? " Check your email to confirm the address." : ""}`, true);
     } catch (exc) {
       notify(exc instanceof Error ? exc.message : "Authentication failed.", false);
@@ -710,21 +717,44 @@ export function AccountPage() {
         <Card title="Sign in or create an account" hint="New here? Fill in the form and choose Create account.">
           <form
             className="grid gap-4"
+            method="post"
             onSubmit={(event) => {
               event.preventDefault();
-              void submit("/auth/login");
+              void submit();
             }}
           >
-            <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={field} placeholder="Email" />
-            <PasswordField value={password} onChange={setPassword} placeholder="Password, 10+ characters" autoComplete="current-password" />
-            <label className="flex items-start gap-2 text-xs text-slate-300">
-              <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
-              <span>When creating an account: I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
-            </label>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" disabled={busy} className={strong} onClick={() => submit("/auth/register")}>{busy ? <Spinner /> : "Create account"}</button>
-              <button type="submit" disabled={busy} className={plain}>Sign in</button>
+            <div className="grid grid-cols-2 gap-1 rounded-full border border-line p-1 text-sm" role="tablist" aria-label="Sign in or create an account">
+              {(["signin", "register"] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === choice}
+                  onClick={() => {
+                    setMode(choice);
+                    setPassword("");
+                    setMessage("");
+                  }}
+                  className={`rounded-full px-3 py-1.5 ${mode === choice ? "bg-tide font-semibold text-on-accent" : "text-slate-400 hover:text-fg"}`}
+                >
+                  {choice === "signin" ? "Sign in" : "Create account"}
+                </button>
+              ))}
             </div>
+            <input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label="Email" value={email} onChange={(event) => setEmail(event.target.value)} className={field} placeholder="Email" />
+            <PasswordField
+              value={password}
+              onChange={setPassword}
+              placeholder={mode === "register" ? "Choose a password, 10+ characters" : "Password"}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+            />
+            {mode === "register" && (
+              <label className="flex items-start gap-2 text-xs text-slate-300">
+                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
+                <span>I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
+              </label>
+            )}
+            <button type="submit" disabled={busy} className={strong}>{busy ? <Spinner /> : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
           <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
           <Notice text={message} ok={ok} />

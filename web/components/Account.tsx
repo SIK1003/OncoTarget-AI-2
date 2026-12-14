@@ -133,11 +133,18 @@ function useLinkToken(): string {
 export function ResetPassword() {
   const token = useLinkToken();
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
   const [message, setMessage] = useState("");
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (password !== again) {
+      setMessage("The two passwords do not match.");
+      return;
+    }
     try {
       await apiPost("/auth/password/reset", { token, password });
+      setPassword("");
+      setAgain("");
       clearToken();
       setMessage("Password set. Sign in on the account page.");
     } catch (exc) {
@@ -145,9 +152,10 @@ export function ResetPassword() {
     }
   }
   return (
-    <form onSubmit={submit} className="grid max-w-md gap-2">
+    <form onSubmit={submit} method="post" className="grid max-w-md gap-2">
       <h1 className="font-display text-3xl">Choose a new password</h1>
-      <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={field} placeholder="New password, 10+ characters" />
+      <PasswordField value={password} onChange={setPassword} placeholder="New password, 10+ characters" autoComplete="new-password" />
+      <PasswordField value={again} onChange={setAgain} placeholder="Type the new password again" autoComplete="new-password" />
       <button disabled={!token} className={`${strong} disabled:opacity-60`}>Set password</button>
       {!token && <p className="text-sm text-slate-400">Open this page from the link in the reset email.</p>}
       {message && <p className="text-sm">{message}</p>}
