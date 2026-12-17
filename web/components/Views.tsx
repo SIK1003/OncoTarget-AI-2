@@ -739,6 +739,7 @@ export function AccountPage() {
   const [mode, setMode] = useState<"signin" | "register">("signin");
   const [me, setMe] = useState<{ email: string; verified: boolean } | null>(null);
   const [checking, setChecking] = useState(true);
+  const [showManage, setShowManage] = useState(false);
   const analysis = useStoredAnalysis();
   function notify(text: string, success: boolean) {
     setOk(success);
@@ -768,6 +769,9 @@ export function AccountPage() {
       setChecking(false);
     }
   }, []);
+  useEffect(() => {
+    if (!me) setShowManage(false);
+  }, [me]);
   useEffect(() => {
     void refresh();
     window.addEventListener(AUTH_EVENT, refresh);
@@ -812,7 +816,7 @@ export function AccountPage() {
     <section>
       <h1 className="font-display text-3xl">Account</h1>
       <p className="mt-2 max-w-2xl text-sm text-slate-400">Sign in to save research, keep your plan and manage your data.</p>
-      <div className="mt-6 grid max-w-5xl items-start gap-6 lg:grid-cols-2">
+      <div className={`mt-6 grid items-start gap-6 ${me && showManage ? "max-w-5xl lg:grid-cols-2" : "max-w-xl"}`}>
         {checking ? (
           <Card title="Checking your sign-in" hint="One moment.">
             <Spinner />
@@ -823,8 +827,11 @@ export function AccountPage() {
             <p className={`inline-block w-fit rounded-full border px-3 py-1 text-xs ${me.verified ? "border-tide/50 bg-tide/10 text-fg" : "border-line text-slate-300"}`}>
               {me.verified ? "Email confirmed" : "Email not confirmed yet"}
             </p>
-            {!me.verified && <p className="text-xs text-slate-400">Use Send email confirmation under Manage account, then open the link in the email.</p>}
+            {!me.verified && <p className="text-xs text-slate-400">Open Manage account, choose Send email confirmation, then open the link in the email.</p>}
             <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
+            <button className={plain} aria-expanded={showManage} onClick={() => setShowManage((open) => !open)}>
+              {showManage ? "Hide account settings" : "Manage account"}
+            </button>
             <button
               className={strong}
               disabled={busy}
@@ -886,7 +893,7 @@ export function AccountPage() {
           <a className="text-xs underline hover:text-tide" href="/account/forgot">Forgot password?</a>
           </Card>
         )}
-        <ManageAccount />
+        {me && showManage && <ManageAccount />}
       </div>
       <p className="mt-6 text-sm"><a className="underline" href="/legal/privacy">Privacy</a> · <a className="underline" href="/legal/terms">Terms</a> · <a className="underline" href="/legal/refunds">Cancellation and refunds</a></p>
     </section>

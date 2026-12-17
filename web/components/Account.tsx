@@ -67,7 +67,7 @@ export function ManageAccount() {
   });
 
   return (
-    <Card title="Manage account" hint="Sign in first. These actions apply to the account you are signed in to.">
+    <Card title="Manage account" hint="These actions apply to the account you are signed in to.">
       <Group label="Password">
         <PasswordField value={current} onChange={setCurrent} placeholder="Current password" autoComplete="current-password" />
         <PasswordField value={next} onChange={setNext} placeholder="New password, 10+ characters" autoComplete="new-password" />
