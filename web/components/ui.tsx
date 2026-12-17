@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { EvidenceTier } from "@/lib/types";
 
 export const field = "w-full rounded-lg border border-line bg-field px-3 py-2 text-sm placeholder:text-slate-500";
 export const plain = "rounded-full border border-line px-4 py-2 text-sm hover:border-tide/60 disabled:cursor-not-allowed disabled:opacity-60";
@@ -73,6 +74,54 @@ export function PasswordField({ value, onChange, placeholder, autoComplete, labe
       >
         {shown ? "Hide" : "Show"}
       </button>
+    </div>
+  );
+}
+
+const TIER_STYLE: Record<string, string> = {
+  strong: "border-tide/60 bg-tide/15 text-fg",
+  moderate: "border-tide/40 bg-tide/10 text-fg",
+  limited: "border-line bg-field text-fg",
+  preliminary: "border-line bg-field text-slate-300",
+  none: "border-line bg-field text-slate-400",
+};
+
+// Evidence tier as words first (colour only supports it). `full` adds the reasons, limits and sources.
+export function TierBadge({ tier, full = false }: { tier?: EvidenceTier; full?: boolean }) {
+  if (!tier || !tier.label) return <p className="text-xs text-slate-400">Evidence tier unavailable for this target.</p>;
+  return (
+    <div className="grid gap-2">
+      <p className={`inline-block w-fit rounded-full border px-3 py-1 text-xs font-semibold ${TIER_STYLE[tier.tier || "none"] || TIER_STYLE.none}`}>{tier.label}</p>
+      {tier.meaning && <p className="text-xs text-slate-300">{tier.meaning}</p>}
+      {full && (
+        <>
+          {(tier.reasons || []).map((line) => <p key={line} className="text-xs text-slate-300">{line}</p>)}
+          {(tier.caveats || []).length > 0 && (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Read before relying on this</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-300">
+                {(tier.caveats || []).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </div>
+          )}
+          {(tier.sources || []).length > 0 && (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Sources{tier.sources_total && tier.sources_total > (tier.sources || []).length ? ` (${(tier.sources || []).length} of ${tier.sources_total}, strongest design first)` : ""}
+              </p>
+              <ul className="mt-1 space-y-1 text-xs text-slate-300">
+                {(tier.sources || []).map((item, index) => (
+                  <li key={`${item.pmid}-${index}`}>
+                    {item.url ? <a className="underline" href={item.url} target="_blank" rel="noreferrer">PMID {item.pmid || "link"}</a> : `PMID ${item.pmid || "unknown"}`}
+                    {" · "}{item.design || "Unclassified"}{item.year ? ` · ${item.year}` : ""}{item.journal ? ` · ${item.journal}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs text-slate-400">{tier.review?.text || "Not reviewed by an independent expert."}</p>
+        </>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { ManageAccount } from "@/components/Account";
-import { Card, ErrorNote, Notice, PasswordField, Spinner, field, plain, strong } from "@/components/ui";
+import { Card, ErrorNote, Notice, PasswordField, Spinner, TierBadge, field, plain, strong } from "@/components/ui";
 import { MoleculeViewer } from "@/components/MoleculeViewer";
 import { apiBase, apiGet, apiPost, authHeaders, saveToken } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
@@ -31,7 +31,8 @@ export function TargetExplorer() {
         return (
           <article key={row.target} className="rounded-2xl border border-line bg-panel p-4">
             <h2 className="font-display text-xl">{row.rank ? `#${row.rank} ` : ""}{row.target}</h2>
-            <p className="text-sm">Evidence: {scoreText(row.score_presentation)} · {row.evidence_level || "level unavailable"}</p>
+            <div className="mt-2"><TierBadge tier={row.evidence_tier} full /></div>
+            <p className="mt-3 text-sm">Literature score: {scoreText(row.score_presentation)} · score band {row.evidence_level || "unavailable"}</p>
             {row.ranking_score !== undefined && (
               <p className="text-sm">Ranking score: {row.ranking_score.toFixed(2)} (average adjusted for the number of papers)</p>
             )}

@@ -25,6 +25,17 @@ export type Finding = {
   score_presentation?: ScorePresentation;
 };
 
+export type EvidenceTier = {
+  tier?: "strong" | "moderate" | "limited" | "preliminary" | "none" | string;
+  label?: string;
+  meaning?: string;
+  reasons?: string[];
+  caveats?: string[];
+  sources?: Array<{ pmid?: string | null; year?: string | null; journal?: string | null; design?: string; title?: string; url?: string | null }>;
+  sources_total?: number;
+  review?: { status?: "reviewed" | "not_reviewed" | string; text?: string; note?: string };
+};
+
 export type TargetRow = {
   rank?: number;
   target?: string;
@@ -32,6 +43,7 @@ export type TargetRow = {
   ranking_score?: number;
   evidence_level?: string;
   evidence_confidence?: string;
+  evidence_tier?: EvidenceTier;
   evidence_reasons?: string[];
   evidence_gaps?: Array<{ gap?: string } | string>;
   biomarkers?: string[];

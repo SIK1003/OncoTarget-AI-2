@@ -72,6 +72,11 @@ def _lines_from_result(result: Dict[str, Any], verified: bool = True) -> List[st
         note = presentation.get("note")
         if note:
             lines.append(f"   Score note: {note}")
+        tier = target.get("evidence_tier") or {}
+        if tier.get("label"):
+            lines.append(f"   Evidence tier: {tier['label']}. {(tier.get('review') or {}).get('text', '')}".rstrip())
+            for caveat in (tier.get("caveats") or [])[:3]:
+                lines.append(f"   - {caveat}")
         gaps = target.get("evidence_gaps") or []
         if gaps:
             rendered = []

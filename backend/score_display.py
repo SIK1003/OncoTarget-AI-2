@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, Optional
 
+from backend.evidence_tier import target_tier
+
 
 FIELD_NOTES = {
     "evidence_score": (
@@ -110,6 +112,11 @@ def annotate_pipeline_result(result: Dict[str, Any]) -> Dict[str, Any]:
             )
             target["total_score_presentation"] = resolve_score(
                 target, ("total_evidence_score",)
+            )
+            target["evidence_tier"] = target_tier(
+                target,
+                result.get("scored_findings") or [],
+                result.get("contradictory_evidence") or [],
             )
 
     for recommendation in result.get("recommendations") or []:

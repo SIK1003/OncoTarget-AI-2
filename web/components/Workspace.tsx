@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiGet, loadAnalysis, pushHistory, readHistory, saveAnalysis } from "@/lib/api";
 import { Analysis, Finding, TargetRow, scoreText } from "@/lib/types";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, TierBadge } from "@/components/ui";
 
 const EXAMPLES = [
   "Identify potential therapeutic targets in EGFR-mutant non-small-cell lung cancer.",
@@ -128,9 +128,10 @@ export function Workspace() {
                       <span className="font-display text-lg">{target.rank}. {target.target}</span>
                       <span className="text-sm text-tide">{scoreText(target.score_presentation)}</span>
                     </div>
+                    <div className="mt-2"><TierBadge tier={target.evidence_tier} /></div>
                     <p className="mt-1 text-xs text-slate-400">{target.score_presentation?.note}</p>
                     <p className="mt-2 text-xs text-slate-300">
-                      {target.supporting_papers ?? 0} supporting papers · {target.evidence_level || "level unavailable"} · confidence {target.evidence_confidence || "unavailable"}
+                      {target.supporting_papers ?? 0} supporting papers · score band {target.evidence_level || "unavailable"} · confidence {target.evidence_confidence || "unavailable"}
                     </p>
                   </button>
                 ))}
@@ -189,10 +190,11 @@ export function Workspace() {
           {current && (
             <div className="mt-3 space-y-2 text-sm">
               <p className="font-display text-xl">{current.target}</p>
+              <TierBadge tier={current.evidence_tier} full />
               <p>Average: {scoreText(current.score_presentation)}</p>
               <p className="text-xs text-slate-400">{current.score_presentation?.note}</p>
               <p>Total: {scoreText(current.total_score_presentation)}</p>
-              <p>Level: {current.evidence_level || "unavailable"}</p>
+              <p>Score band: {current.evidence_level || "unavailable"}</p>
               <p>Papers: {(current.paper_ids || []).join(", ") || "none"}</p>
               <p>Biomarkers: {(current.biomarkers || []).join(", ") || "none linked"}</p>
               <div>
