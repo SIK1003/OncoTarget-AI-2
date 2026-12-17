@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ManageAccount } from "@/components/Account";
 import { Card, ErrorNote, Notice, PasswordField, Spinner, TierBadge, field, plain, strong } from "@/components/ui";
 import { MoleculeViewer } from "@/components/MoleculeViewer";
-import { AUTH_EVENT, apiBase, apiGet, apiPost, authHeaders, clearToken, hasToken, saveToken } from "@/lib/api";
+import { AUTH_EVENT, apiBase, apiDelete, apiGet, apiPost, authHeaders, clearToken, hasToken, saveToken } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
 import { Analysis, Finding, pubmedLink, scoreText } from "@/lib/types";
 
@@ -729,6 +729,199 @@ function openRazorpayCheckout(result: { order_id?: string; amount?: number; curr
   });
 }
 
+// What gets stored when someone saves research: the question, the counts and the top targets with their
+// evidence tier and PubMed IDs. Not the abstracts, so a saved item stays small.
+function savedSummary(analysis: Analysis) {
+  return {
+    version: 1,
+    retrieved_at: analysis.retrieved_at ?? null,
+    papers_found: analysis.papers_found ?? null,
+    targets_found: analysis.targets_found ?? null,
+    targets: (analysis.target_ranking || []).slice(0, 10).map((row) => ({
+      rank: row.rank ?? null,
+      target: row.target ?? "",
+      score: row.score_presentation?.display ?? null,
+      tier: row.evidence_tier?.tier ?? null,
+      tier_label: row.evidence_tier?.label ?? null,
+      pmids: (row.paper_ids || []).slice(0, 10),
+    })),
+  };
+}
+
+async function saveResearch(analysis: Analysis) {
+  const name = (analysis.query || "Research").slice(0, 80);
+  return apiPost<{ id: string }>("/projects", { name, query: (analysis.query || name).slice(0, 500), payload: savedSummary(analysis) });
+}
+
+type SavedItem = { id: string; name: string; query: string; created_at: string };
+type SavedDetail = SavedItem & { payload?: ReturnType<typeof savedSummary> };
+
+const when = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+};
+
+export function SavedResearch() {
+  const session = useResearchSession();
+  const [items, setItems] = useState<SavedItem[] | null>(null);
+  const [open, setOpen] = useState("");
+  const [detail, setDetail] = useState<SavedDetail | null>(null);
+  const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(true);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!hasToken()) {
+      setNeedsSignIn(true);
+      setItems([]);
+      return;
+    }
+    try {
+      const result = await apiGet<{ projects: SavedItem[] }>("/projects");
+      setItems(result.projects);
+      setNeedsSignIn(false);
+    } catch (exc) {
+      const text = exc instanceof Error ? exc.message : "";
+      if (/sign in is required/i.test(text)) {
+        clearToken();
+        setNeedsSignIn(true);
+        setItems([]);
+      } else {
+        setOk(false);
+        setMessage(text || "Could not load saved research.");
+        setItems([]);
+      }
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function saveCurrent() {
+    if (!session.analysis) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await saveResearch(session.analysis);
+      setOk(true);
+      setMessage("Saved. It is listed below.");
+      await load();
+    } catch (exc) {
+      setOk(false);
+      setMessage(exc instanceof Error ? exc.message : "Save failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function show(id: string) {
+    if (open === id) {
+      setOpen("");
+      setDetail(null);
+      return;
+    }
+    setOpen(id);
+    setDetail(null);
+    try {
+      setDetail(await apiGet<SavedDetail>(`/projects/${encodeURIComponent(id)}`));
+    } catch (exc) {
+      setOk(false);
+      setMessage(exc instanceof Error ? exc.message : "Could not open this item.");
+    }
+  }
+  async function remove(item: SavedItem) {
+    if (!window.confirm(`Delete "${item.name}" from your saved research? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      await apiDelete(`/projects/${encodeURIComponent(item.id)}`);
+      if (open === item.id) {
+        setOpen("");
+        setDetail(null);
+      }
+      setOk(true);
+      setMessage("Deleted.");
+      await load();
+    } catch (exc) {
+      setOk(false);
+      setMessage(exc instanceof Error ? exc.message : "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-4">
+      <h1 className="font-display text-3xl">Saved research</h1>
+      <p className="max-w-3xl text-sm text-slate-400">
+        Research you chose to keep on your account: the question, the counts, and the top targets with their evidence tier and PubMed links. It does not store the full abstracts.
+      </p>
+      {needsSignIn ? (
+        <div className="rounded-2xl border border-line bg-panel p-5 text-sm">
+          <p>Sign in to see and keep saved research.</p>
+          <a className="mt-3 inline-block rounded-full bg-tide px-4 py-2 font-semibold text-on-accent" href="/account">Go to sign in</a>
+        </div>
+      ) : (
+        <>
+          {session.status === "ready" && session.analysis && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-4 text-sm">
+              <span className="min-w-0 flex-1">Current research: <strong>{session.analysis.query}</strong></span>
+              <button className={strong} disabled={busy} onClick={saveCurrent}>Save this research</button>
+            </div>
+          )}
+          {session.status === "empty" && <p className="text-sm text-slate-400">Run a search in the Research workspace, then come back here to save it.</p>}
+          <Notice text={message} ok={ok} />
+          {items === null && <p className="text-sm text-slate-400">Loading saved research…</p>}
+          {items && items.length === 0 && <p className="text-sm text-slate-400">Nothing saved yet.</p>}
+          {(items || []).map((item) => (
+            <article key={item.id} className="rounded-2xl border border-line bg-panel p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="font-display text-lg">{item.name}</h2>
+                  <p className="text-xs text-slate-400">Saved {when(item.created_at)}</p>
+                </div>
+                <div className="flex gap-2 text-sm">
+                  <button className={plain} aria-expanded={open === item.id} onClick={() => show(item.id)}>{open === item.id ? "Hide" : "View"}</button>
+                  <button className="rounded-full border border-danger/60 px-4 py-2 text-danger hover:bg-danger/10 disabled:opacity-60" disabled={busy} onClick={() => remove(item)}>Delete</button>
+                </div>
+              </div>
+              {open === item.id && (
+                <div className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
+                  {!detail && <p className="text-slate-400">Opening…</p>}
+                  {detail && (
+                    <>
+                      <p className="text-slate-300">Question: {detail.query}</p>
+                      <p className="text-xs text-slate-400">
+                        {detail.payload?.papers_found ?? "?"} papers retrieved · {detail.payload?.targets_found ?? "?"} targets found
+                        {detail.payload?.retrieved_at ? ` · retrieved ${detail.payload.retrieved_at}` : ""}
+                      </p>
+                      {(detail.payload?.targets || []).length === 0 && <p className="text-slate-400">No targets were stored with this item.</p>}
+                      {(detail.payload?.targets || []).map((row) => (
+                        <div key={row.target} className="rounded-xl border border-line bg-field p-3">
+                          <p className="font-medium">{row.rank ? `#${row.rank} ` : ""}{row.target}{row.score ? ` · literature score ${row.score}` : ""}</p>
+                          <p className="text-xs text-slate-300">{row.tier_label || "Evidence tier not stored for this item."}</p>
+                          {row.pmids.length > 0 && (
+                            <p className="mt-1 text-xs">
+                              {row.pmids.map((pmid) => {
+                                const href = pubmedLink(pmid);
+                                return href ? <a key={pmid} className="mr-3 underline" href={href} target="_blank" rel="noreferrer">PMID {pmid}</a> : <span key={pmid} className="mr-3">PMID {pmid}</span>;
+                              })}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                      <p className="text-xs text-slate-400">A literature signal, not clinical validity or treatment guidance. Run the question again for fresh results.</p>
+                    </>
+                  )}
+                </div>
+              )}
+            </article>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function AccountPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -799,13 +992,13 @@ export function AccountPage() {
   }
   async function saveProject() {
     if (!analysis?.query) {
-      notify("There is no research session to save.", false);
+      notify("There is no research to save yet. Run a search first.", false);
       return;
     }
     setBusy(true);
     try {
-      await apiPost("/projects", { name: analysis.query.slice(0, 80), query: analysis.query, payload: { papers_found: analysis.papers_found, targets_found: analysis.targets_found } });
-      notify("Project saved on the server.", true);
+      await saveResearch(analysis);
+      notify("Saved. Find it under Saved research in the left menu.", true);
     } catch (exc) {
       notify(exc instanceof Error ? exc.message : "Save failed.", false);
     } finally {
@@ -833,7 +1026,7 @@ export function AccountPage() {
                 <Notice text={message} ok={ok} />
               </div>
               <div className="grid content-start gap-3">
-                <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
+                <button className={plain} disabled={busy} onClick={saveProject}>Save this research</button>
                 <button className={plain} aria-expanded={showManage} onClick={() => setShowManage((open) => !open)}>
                   {showManage ? "Hide account settings" : "Manage account"}
                 </button>
@@ -894,7 +1087,6 @@ export function AccountPage() {
             )}
             <button type="submit" disabled={busy} className={strong}>{busy ? <Spinner /> : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
-          <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
           <Notice text={message} ok={ok} />
           <a className="text-xs underline hover:text-tide" href="/account/forgot">Forgot password?</a>
           </Card>

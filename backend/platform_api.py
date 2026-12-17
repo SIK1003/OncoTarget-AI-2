@@ -36,6 +36,8 @@ from backend.security import (
     webhook_once,
     authenticate,
     entitlement_view,
+    delete_project,
+    get_project,
     list_projects,
     mark_payment_failed,
     record_invite,
@@ -193,7 +195,7 @@ def register_platform(app: FastAPI) -> None:
         CORSMiddleware,
         allow_origins=_origins(),
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-OncoTarget-Client"],
     )
     # Added last so it is outermost and covers every reply, including preflights and 413s.
@@ -453,7 +455,19 @@ def register_platform(app: FastAPI) -> None:
     @app.post("/projects")
     def projects_save(body: ProjectBody, request: Request) -> Dict[str, Any]:
         user = require_user(request)
+        rate_limit(request, "proj:" + user["sub"])
         return save_project(user["sub"], body.name, body.query, body.payload)
+
+    @app.get("/projects/{project_id}")
+    def projects_get(project_id: str, request: Request) -> Dict[str, Any]:
+        user = require_user(request)
+        return get_project(user["sub"], project_id)
+
+    @app.delete("/projects/{project_id}")
+    def projects_delete(project_id: str, request: Request) -> Dict[str, Any]:
+        user = require_user(request)
+        rate_limit(request, "proj:" + user["sub"])
+        return delete_project(user["sub"], project_id)
 
     @app.get("/team")
     def team_status(request: Request) -> Dict[str, Any]:

@@ -72,6 +72,13 @@ export async function apiGet<T>(path: string): Promise<T> {
   return body as T;
 }
 
+export async function apiDelete<T>(path: string): Promise<T> {
+  const response = await fetch(`${apiBase()}${path}`, { method: "DELETE", headers: authHeaders() });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(errorDetail(body, `Request failed (${response.status})`));
+  return body as T;
+}
+
 export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
   const response = await fetch(`${apiBase()}${path}`, {
     method: "POST",

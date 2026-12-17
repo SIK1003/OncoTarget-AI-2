@@ -14,6 +14,7 @@ const LINKS = [
   ["Database enrichment", "/enrichment"],
   ["Literature library", "/literature"],
   ["Research reports", "/reports"],
+  ["Saved research", "/saved"],
   ["Team workspace", "/team"],
   ["Subscription and usage", "/billing"],
   ["Account settings", "/account"],

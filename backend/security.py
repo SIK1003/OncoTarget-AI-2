@@ -673,18 +673,50 @@ def webhook_once(provider: str, keys: Iterable[str]):
         raise
 
 
+MAX_PROJECTS_PER_USER = 100
+
+
 def save_project(user_id: str, name: str, query: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     encoded = json.dumps(payload)
     if len(encoded) > 1_500_000:
         raise HTTPException(status_code=413, detail="Project payload is too large to store.")
     project_id = secrets.token_hex(12)
     with connect() as conn:
+        held = conn.execute("SELECT COUNT(*) AS n FROM projects WHERE user_id = ?", (user_id,)).fetchone()["n"]
+        if held >= MAX_PROJECTS_PER_USER:
+            raise HTTPException(status_code=409, detail=f"You have {MAX_PROJECTS_PER_USER} saved items. Delete one before saving another.")
         conn.execute(
             "INSERT INTO projects (id, user_id, name, query, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (project_id, user_id, name[:180], query[:500], encoded, _now()),
         )
     audit(user_id, "project_save", "project stored")
     return {"id": project_id, "name": name[:180], "query": query[:500]}
+
+
+def get_project(user_id: str, project_id: str) -> Dict[str, Any]:
+    """One saved item. The user id is part of the query, so nobody can open another person's."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id, name, query, payload_json, created_at FROM projects WHERE id = ? AND user_id = ?",
+            (project_id, user_id),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Saved item not found.")
+    item = dict(row)
+    try:
+        item["payload"] = json.loads(item.pop("payload_json") or "{}")
+    except ValueError:
+        item["payload"] = {}
+    return item
+
+
+def delete_project(user_id: str, project_id: str) -> Dict[str, Any]:
+    with connect() as conn:
+        gone = conn.execute("DELETE FROM projects WHERE id = ? AND user_id = ?", (project_id, user_id)).rowcount
+    if not gone:
+        raise HTTPException(status_code=404, detail="Saved item not found.")
+    audit(user_id, "project_delete", "project deleted")
+    return {"deleted": True}
 
 
 def list_projects(user_id: str) -> list:
