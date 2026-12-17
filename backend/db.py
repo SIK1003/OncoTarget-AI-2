@@ -85,6 +85,10 @@ _SCHEMA = (
         terms_version TEXT,
         terms_accepted_at TEXT
     )""",
+    """CREATE TABLE IF NOT EXISTS account_profile (
+        user_id TEXT PRIMARY KEY,
+        display_name TEXT
+    )""",
     """CREATE TABLE IF NOT EXISTS account_tokens (
         token_hash TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
@@ -68,6 +68,11 @@ class RegisterBody(BaseModel):
     email: str
     password: str
     accept_terms: bool = False
+    name: Optional[str] = Field(default=None, max_length=200)
+
+
+class ProfileBody(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=200)
 
 
 class EmailBody(BaseModel):
@@ -195,7 +200,7 @@ def register_platform(app: FastAPI) -> None:
         CORSMiddleware,
         allow_origins=_origins(),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-OncoTarget-Client"],
     )
     # Added last so it is outermost and covers every reply, including preflights and 413s.
@@ -208,7 +213,11 @@ def register_platform(app: FastAPI) -> None:
         required = os.environ.get("ONCOTARGET_REQUIRE_TERMS", "").lower() == "true"
         if required and not body.accept_terms:
             raise HTTPException(status_code=400, detail="Accept the terms of use to create an account.")
+        name = accounts.clean_name(body.name)  # check before the account exists
         account = register_user(body.email, body.password)
+        if name:
+            accounts.set_name(account["user_id"], name)
+            account["name"] = name
         if body.accept_terms:
             accounts.record_terms(account["user_id"])
         if mailer.configured():
@@ -256,7 +265,13 @@ def register_platform(app: FastAPI) -> None:
     @app.get("/auth/me")
     def auth_me(request: Request) -> Dict[str, Any]:
         user = require_user(request)
-        return {"email": user.get("email"), "verified": accounts.is_verified(user["sub"])}
+        return {"email": user.get("email"), "verified": accounts.is_verified(user["sub"]), "name": accounts.get_name(user["sub"])}
+
+    @app.put("/auth/profile")
+    def auth_profile(body: ProfileBody, request: Request) -> Dict[str, Any]:
+        user = require_user(request)
+        rate_limit(request, "auth:" + user["sub"])
+        return {"name": accounts.set_name(user["sub"], body.name)}
 
     @app.post("/auth/logout-all")
     def auth_logout_all(request: Request) -> Dict[str, Any]:

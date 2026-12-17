@@ -122,7 +122,7 @@ def test_sign_in_lifetime_is_configurable_and_bounded(monkeypatch):
 def test_me_reports_who_is_signed_in_and_rejects_everyone_else(client):
     token = register(client).json()["token"]
     mine = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
-    assert mine.status_code == 200 and mine.json() == {"email": "a@lab.org", "verified": False}
+    assert mine.status_code == 200 and mine.json() == {"email": "a@lab.org", "verified": False, "name": None}
     assert "no-store" in mine.headers["cache-control"]
     assert client.get("/auth/me").status_code == 401
     assert client.get("/auth/me", headers={"Authorization": "Bearer not-a-token"}).status_code == 401

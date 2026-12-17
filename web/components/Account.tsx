@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { apiGet, apiPost, clearToken, saveToken } from "@/lib/api";
+import { apiGet, apiPost, apiPut, AUTH_EVENT, clearToken, saveToken } from "@/lib/api";
 
 import { Card, Group, Notice, PasswordField, Spinner, field, plain, strong } from "@/components/ui";
 
@@ -10,9 +10,14 @@ const reason = (exc: unknown) => (exc instanceof Error ? exc.message : "The requ
 export function ManageAccount() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [ok, setOk] = useState(true);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    apiGet<{ name?: string | null }>("/auth/me").then((me) => setName(me.name || "")).catch(() => undefined);
+  }, []);
 
   async function run(action: () => Promise<string>) {
     setMessage("");
@@ -34,6 +39,12 @@ export function ManageAccount() {
     setCurrent("");
     setNext("");
     return "Password changed. Other devices are signed out.";
+  });
+  const saveName = () => run(async () => {
+    const result = await apiPut<{ name: string | null }>("/auth/profile", { name: name.trim() || null });
+    setName(result.name || "");
+    window.dispatchEvent(new Event(AUTH_EVENT)); // the top bar and account card reload the name
+    return result.name ? "Name saved." : "Name removed. Your email is shown instead.";
   });
   const verify = () => run(async () => {
     await apiPost("/auth/verify/request", {});
@@ -68,6 +79,10 @@ export function ManageAccount() {
 
   return (
     <Card title="Manage account" hint="These actions apply to the account you are signed in to.">
+      <Group label="Your name">
+        <input type="text" autoComplete="name" maxLength={60} aria-label="Your name" value={name} onChange={(event) => setName(event.target.value)} className={field} placeholder="Name shown at the top of every page" />
+        <button className={plain} disabled={busy} onClick={saveName}>{busy ? <Spinner /> : "Save name"}</button>
+      </Group>
       <Group label="Password">
         <PasswordField value={current} onChange={setCurrent} placeholder="Current password" autoComplete="current-password" />
         <PasswordField value={next} onChange={setNext} placeholder="New password, 10+ characters" autoComplete="new-password" />

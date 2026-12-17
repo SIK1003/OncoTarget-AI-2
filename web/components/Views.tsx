@@ -933,8 +933,9 @@ export function AccountPage() {
   const [ok, setOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [name, setName] = useState("");
   const [mode, setMode] = useState<"signin" | "register">("signin");
-  const [me, setMe] = useState<{ email: string; verified: boolean } | null>(null);
+  const [me, setMe] = useState<{ email: string; verified: boolean; name?: string | null } | null>(null);
   const [checking, setChecking] = useState(true);
   const [showManage, setShowManage] = useState(false);
   const analysis = useStoredAnalysis();
@@ -950,7 +951,7 @@ export function AccountPage() {
       return;
     }
     try {
-      setMe(await apiGet<{ email: string; verified: boolean }>("/auth/me"));
+      setMe(await apiGet<{ email: string; verified: boolean; name?: string | null }>("/auth/me"));
     } catch (exc) {
       const text = exc instanceof Error ? exc.message : "";
       setMe(null);
@@ -983,11 +984,11 @@ export function AccountPage() {
     setBusy(true);
     setMessage("");
     try {
-      const body = path === "/auth/register" ? { email, password, accept_terms: accepted } : { email, password };
-      const result = await apiPost<{ token: string; email: string; verification_sent?: boolean }>(path, body);
+      const body = path === "/auth/register" ? { email, password, accept_terms: accepted, name: name.trim() || null } : { email, password };
+      const result = await apiPost<{ token: string; email: string; name?: string | null; verification_sent?: boolean }>(path, body);
       saveToken(result.token);
       setPassword("");
-      notify(result.verification_sent ? `Welcome, ${result.email}. Check your email to confirm the address.` : `Signed in as ${result.email}.`, true);
+      notify(result.verification_sent ? `Welcome, ${result.name || result.email}. Check your email to confirm the address.` : `Signed in as ${result.email}.`, true);
     } catch (exc) {
       notify(exc instanceof Error ? exc.message : "Authentication failed.", false);
     } finally {
@@ -1022,6 +1023,7 @@ export function AccountPage() {
           <Card title="You are signed in" hint="You do not need to sign in again on this browser.">
             <div className={`grid gap-6 ${showManage ? "" : "lg:grid-cols-2"}`}>
               <div className="grid content-start gap-3">
+                {me.name && <p className="font-display text-xl">Welcome, {me.name}</p>}
                 <p className="text-sm">Signed in as <strong>{me.email}</strong></p>
                 <p className={`inline-block w-fit rounded-full border px-3 py-1 text-xs ${me.verified ? "border-tide/50 bg-tide/10 text-fg" : "border-line text-slate-300"}`}>
                   {me.verified ? "Email confirmed" : "Email not confirmed yet"}
@@ -1068,6 +1070,7 @@ export function AccountPage() {
                     onClick={() => {
                       setMode(choice);
                       setPassword("");
+                      setName("");
                       setMessage("");
                     }}
                     className={`rounded-full px-3 py-1.5 ${mode === choice ? "bg-tide font-semibold text-on-accent" : "text-slate-400 hover:text-fg"}`}
@@ -1076,6 +1079,9 @@ export function AccountPage() {
                   </button>
                 ))}
               </div>
+              {mode === "register" && (
+                <input type="text" autoComplete="name" maxLength={60} aria-label="Your name (optional)" value={name} onChange={(event) => setName(event.target.value)} className={field} placeholder="Your name (optional), shown after you sign in" />
+              )}
               <input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label="Email" value={email} onChange={(event) => setEmail(event.target.value)} className={field} placeholder="Email" />
               <PasswordField
                 value={password}

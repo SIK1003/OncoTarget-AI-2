@@ -78,6 +78,39 @@ def _check_password(user: Dict[str, Any], password: str) -> None:
     passwords.throttle_clear("pwcheck", user["id"])
 
 
+MAX_NAME_LENGTH = 60
+
+
+def clean_name(value: Optional[str]) -> Optional[str]:
+    """Tidy a display name. Empty means "no name". Raises 400 for text that cannot be a name."""
+    if value is None:
+        return None
+    text = " ".join(str(value).split())  # trims and collapses every kind of whitespace
+    if not text:
+        return None
+    if len(text) > MAX_NAME_LENGTH:
+        raise HTTPException(status_code=400, detail=f"Use a name of {MAX_NAME_LENGTH} characters or fewer.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text) or any(ch in text for ch in "<>"):
+        raise HTTPException(status_code=400, detail="The name cannot contain < or > or control characters.")
+    return text
+
+
+def set_name(user_id: str, name: Optional[str]) -> Optional[str]:
+    cleaned = clean_name(name)
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO account_profile (user_id, display_name) VALUES (?, ?) "
+            "ON CONFLICT (user_id) DO UPDATE SET display_name = excluded.display_name",
+            (user_id, cleaned))
+    return cleaned
+
+
+def get_name(user_id: str) -> Optional[str]:
+    with connect() as conn:
+        row = conn.execute("SELECT display_name FROM account_profile WHERE user_id = ?", (user_id,)).fetchone()
+    return (dict(row)["display_name"] if row else None) or None
+
+
 def record_terms(user_id: str) -> None:
     with connect() as conn:
         _ensure_state(conn, user_id)
@@ -169,7 +202,7 @@ def export_account(user_id: str) -> Dict[str, Any]:
             "SELECT created_at, action, detail FROM audit_log WHERE actor IN (?, ?)",
             (user_id, "user:" + user_id)).fetchall()
     return {
-        "account": {"email": user["email"], "created_at": user["created_at"], "email_verified": is_verified(user_id)},
+        "account": {"email": user["email"], "name": get_name(user_id), "created_at": user["created_at"], "email_verified": is_verified(user_id)},
         "plan": current_plan(user_id), "projects": [dict(r) for r in projects],
         "usage": [dict(r) for r in usage], "invites": [dict(r) for r in invites],
         "activity": [dict(r) for r in activity],
@@ -285,7 +318,7 @@ def delete_account(user_id: str, password: str) -> None:
                 "DELETE FROM users WHERE id = ?", "DELETE FROM subscriptions WHERE user_id = ?",
                 "DELETE FROM projects WHERE user_id = ?", "DELETE FROM team_invites WHERE team_id = ?",
                 "DELETE FROM team_members WHERE user_id = ?", "DELETE FROM account_tokens WHERE user_id = ?",
-                "DELETE FROM billing_refs WHERE user_id = ?"):
+                "DELETE FROM billing_refs WHERE user_id = ?", "DELETE FROM account_profile WHERE user_id = ?"):
             conn.execute(statement, (user_id,))
         conn.execute("DELETE FROM usage_counters WHERE subject = ?", ("user:" + user_id,))
     audit(user_id, "account_deleted", "")
