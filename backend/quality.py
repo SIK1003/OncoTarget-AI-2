@@ -108,5 +108,7 @@ def measure() -> Dict[str, Any]:
         "notes": [
             "Rates are computed from tests/fixtures/labeled_evidence.json when this endpoint runs.",
             "They are not an estimate of clinical accuracy.",
+            "The citation check includes two deliberately fake citations. One valid out of three is the expected result: the real citation is accepted and both fake ones are rejected.",
+            "The unsupported-claim count of 1 is also expected: the fixture contains one claim built to have no support, and it is caught.",
         ],
     }

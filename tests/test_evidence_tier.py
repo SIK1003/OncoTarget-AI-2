@@ -40,7 +40,7 @@ def test_no_papers_is_stated_not_hidden():
 
 def test_negative_wording_lowers_a_strong_tier_one_step():
     findings = [paper("1", "Randomized controlled trial"), paper("2", "Clinical trial"), paper("3", "Observational study")]
-    flagged = [{"pmid": "2", "passage": "did not improve survival", "targets": ["EGFR"]}]
+    flagged = [{"pmid": "2", "passage": "EGFR inhibition did not improve survival", "targets": ["EGFR"]}]
     tier = target_tier(ROW, findings, flagged)
     assert tier["tier"] == "moderate"
     assert any("lowered one step" in c for c in tier["caveats"])
@@ -74,3 +74,13 @@ def test_pipeline_result_gets_a_tier_on_every_target():
     annotate_pipeline_result(result)
     assert result["target_ranking"][0]["evidence_tier"]["tier"] == "limited"
     assert result["target_ranking"][1]["evidence_tier"]["tier"] == "none"
+
+
+def test_negative_wording_about_another_gene_in_the_same_paper_is_not_held_against_the_target():
+    findings = [paper("1", "Randomized controlled trial"), paper("2", "Clinical trial"), paper("3", "Observational study", targets=("EGFR", "SRPK1"))]
+    about_other = [{"pmid": "3", "passage": "SRPK1 failed to phosphorylate beta-catenin in vitro.", "targets": ["EGFR", "SRPK1"]}]
+    tier = target_tier(ROW, findings, about_other)
+    assert tier["tier"] == "strong"
+    assert not any("no effect" in c for c in tier["caveats"])
+    own = target_tier({"target": "SRPK1", "average_evidence_score": 7.0}, findings, about_other)
+    assert any("no effect" in c for c in own["caveats"])

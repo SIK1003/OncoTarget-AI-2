@@ -8,6 +8,7 @@ clinical validity rating, and it never says a target works. The numeric score is
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
@@ -87,8 +88,10 @@ def target_tier(row: Dict[str, Any], findings: List[Any], contradictions: List[A
     clinical = sum(d in CLINICAL for d in designs)
     observational = sum(d in OBSERVATIONAL for d in designs)
     average = float(row.get("average_evidence_score") or 0)
+    # The wording must be about this target: the paper has to list it AND the flagged sentence has to name it.
     flagged = [c for c in contradictions or [] if isinstance(c, dict)
-               and target.upper() in {str(t).upper() for t in (c.get("targets") or [])}]
+               and target.upper() in {str(t).upper() for t in (c.get("targets") or [])}
+               and re.search(rf"(?<![A-Za-z0-9]){re.escape(target)}(?![A-Za-z0-9])", str(c.get("passage") or ""), re.IGNORECASE)]
 
     if n == 0:
         key = "none"
