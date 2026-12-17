@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { Logo } from "@/components/Logo";
 import { SessionChip } from "@/components/SessionChip";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -31,7 +32,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* "dark" keeps the sidebar a deep navy in both themes. */}
       <aside className={`dark ${open ? "block" : "hidden"} border-b border-line bg-panel text-fg md:block md:h-screen md:overflow-y-auto md:border-b-0 md:border-r`}>
         <div className="px-5 py-6">
-          <div className="font-display text-lg font-semibold tracking-tight">OncoTarget AI</div>
+          <div className="flex items-center gap-3">
+            <Logo size={52} className="shrink-0 text-fg" />
+            <div className="font-display text-lg font-semibold tracking-tight">OncoTarget AI</div>
+          </div>
           <p className="mt-3 text-xs leading-5 text-slate-400">
             Literature-backed target and biomarker research. Not a clinical decision system.
           </p>
