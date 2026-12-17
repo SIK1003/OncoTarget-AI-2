@@ -815,35 +815,41 @@ export function AccountPage() {
   return (
     <section>
       <h1 className="font-display text-3xl">Account</h1>
-      <p className="mt-2 max-w-2xl text-sm text-slate-400">Sign in to save research, keep your plan and manage your data.</p>
-      <div className={`mt-6 grid items-start gap-6 ${me && showManage ? "max-w-5xl lg:grid-cols-2" : "max-w-xl"}`}>
+      <p className="mt-2 max-w-2xl text-sm text-slate-400">{me ? "Your account, plan and saved research." : "Sign in to save research, keep your plan and manage your data."}</p>
+      <div className={`mt-6 grid items-start gap-6 ${me ? (showManage ? "w-full lg:grid-cols-2" : "w-full") : "max-w-xl"}`}>
         {checking ? (
           <Card title="Checking your sign-in" hint="One moment.">
             <Spinner />
           </Card>
         ) : me ? (
           <Card title="You are signed in" hint="You do not need to sign in again on this browser.">
-            <p className="text-sm">Signed in as <strong>{me.email}</strong></p>
-            <p className={`inline-block w-fit rounded-full border px-3 py-1 text-xs ${me.verified ? "border-tide/50 bg-tide/10 text-fg" : "border-line text-slate-300"}`}>
-              {me.verified ? "Email confirmed" : "Email not confirmed yet"}
-            </p>
-            {!me.verified && <p className="text-xs text-slate-400">Open Manage account, choose Send email confirmation, then open the link in the email.</p>}
-            <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
-            <button className={plain} aria-expanded={showManage} onClick={() => setShowManage((open) => !open)}>
-              {showManage ? "Hide account settings" : "Manage account"}
-            </button>
-            <button
-              className={strong}
-              disabled={busy}
-              onClick={() => {
-                clearToken();
-                setPassword("");
-                notify("You have been signed out of this browser.", true);
-              }}
-            >
-              Sign out
-            </button>
-            <Notice text={message} ok={ok} />
+            <div className={`grid gap-6 ${showManage ? "" : "lg:grid-cols-2"}`}>
+              <div className="grid content-start gap-3">
+                <p className="text-sm">Signed in as <strong>{me.email}</strong></p>
+                <p className={`inline-block w-fit rounded-full border px-3 py-1 text-xs ${me.verified ? "border-tide/50 bg-tide/10 text-fg" : "border-line text-slate-300"}`}>
+                  {me.verified ? "Email confirmed" : "Email not confirmed yet"}
+                </p>
+                {!me.verified && <p className="text-xs text-slate-400">Open Manage account, choose Send email confirmation, then open the link in the email.</p>}
+                <Notice text={message} ok={ok} />
+              </div>
+              <div className="grid content-start gap-3">
+                <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
+                <button className={plain} aria-expanded={showManage} onClick={() => setShowManage((open) => !open)}>
+                  {showManage ? "Hide account settings" : "Manage account"}
+                </button>
+                <button
+                  className={strong}
+                  disabled={busy}
+                  onClick={() => {
+                    clearToken();
+                    setPassword("");
+                    notify("You have been signed out of this browser.", true);
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
           </Card>
         ) : (
           <Card title="Sign in or create an account" hint="New here? Fill in the form and choose Create account.">
