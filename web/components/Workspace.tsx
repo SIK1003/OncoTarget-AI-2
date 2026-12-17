@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiGet, loadAnalysis, pushHistory, readHistory, saveAnalysis } from "@/lib/api";
 import { Analysis, Finding, TargetRow, scoreText } from "@/lib/types";
-import { ErrorNote, TierBadge } from "@/components/ui";
+import { ErrorNote, SignInNeeded, TierBadge, useSignedIn } from "@/components/ui";
 
 const EXAMPLES = [
   "Identify potential therapeutic targets in EGFR-mutant non-small-cell lung cancer.",
@@ -12,6 +12,7 @@ const EXAMPLES = [
 ];
 
 export function Workspace() {
+  const signedIn = useSignedIn();
   const [query, setQuery] = useState(EXAMPLES[0]);
   const [depth, setDepth] = useState(5);
   const [busy, setBusy] = useState(false);
@@ -70,6 +71,7 @@ export function Workspace() {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <section className="space-y-6">
+        {signedIn === false && <SignInNeeded what="Running research needs an account." />}
         <form onSubmit={run} className="rounded-2xl border border-line bg-panel p-5">
           <p className="font-display text-2xl font-semibold">New research session</p>
           <p className="mt-2 max-w-3xl text-sm text-slate-400">

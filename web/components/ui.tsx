@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AUTH_EVENT, hasToken } from "@/lib/api";
 import type { EvidenceTier } from "@/lib/types";
 
 export const field = "w-full rounded-lg border border-line bg-field px-3 py-2 text-sm placeholder:text-slate-500";
@@ -159,5 +160,29 @@ export function ErrorNote({ text, className = "" }: { text: string; className?: 
         </>
       )}
     </p>
+  );
+}
+
+// true / false once the browser has been checked; null until then, so the server and first paint match.
+export function useSignedIn(): boolean | null {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const update = () => setSignedIn(hasToken());
+    update();
+    window.addEventListener(AUTH_EVENT, update);
+    return () => window.removeEventListener(AUTH_EVENT, update);
+  }, []);
+  return signedIn;
+}
+
+// Shown on pages that need an account when nobody is signed in.
+export function SignInNeeded({ what, className = "" }: { what: string; className?: string }) {
+  return (
+    <div role="status" data-testid="sign-in-needed" className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border border-tide/40 bg-tide/10 p-4 text-sm ${className}`}>
+      <p>
+        <span className="font-semibold">Sign in to use this.</span> {what}
+      </p>
+      <a href="/account" className="whitespace-nowrap rounded-full bg-tide px-4 py-2 font-semibold text-on-accent hover:brightness-110">Sign in or create an account</a>
+    </div>
   );
 }

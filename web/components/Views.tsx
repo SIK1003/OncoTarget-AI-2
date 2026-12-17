@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ManageAccount } from "@/components/Account";
-import { Card, ErrorNote, Notice, PasswordField, Spinner, TierBadge, field, plain, strong } from "@/components/ui";
+import { Card, ErrorNote, Notice, PasswordField, SignInNeeded, Spinner, TierBadge, field, plain, strong, useSignedIn } from "@/components/ui";
 import { MoleculeViewer } from "@/components/MoleculeViewer";
 import { AUTH_EVENT, apiBase, apiDelete, apiGet, apiPost, authHeaders, clearToken, hasToken, saveToken } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
@@ -405,6 +405,7 @@ function PaperCard({ finding }: { finding: Finding }) {
 }
 
 export function ReportsPage() {
+  const signedIn = useSignedIn();
   const session = useResearchSession();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -442,6 +443,7 @@ export function ReportsPage() {
     <section>
       <h1 className="font-display text-3xl">Research reports</h1>
       <p className="mt-2 max-w-3xl text-sm text-slate-400">The file is rendered from the saved pipeline result. It does not run a second PubMed search.</p>
+      {signedIn === false && <SignInNeeded className="mt-4" what="Downloading a report needs an account." />}
       <div className="mt-3"><SessionBanner state={session} /></div>
       {session.status === "ready" && (
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
@@ -451,12 +453,13 @@ export function ReportsPage() {
         </div>
       )}
       {busy && <p className="mt-3 text-sm text-slate-400">Preparing the report…</p>}
-      {message && <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">{message}</p>}
+      <ErrorNote text={message} className="mt-3" />
     </section>
   );
 }
 
 export function TeamPage() {
+  const signedIn = useSignedIn();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   async function invite(event: FormEvent) {
@@ -472,9 +475,10 @@ export function TeamPage() {
     <section>
       <h1 className="font-display text-3xl">Team workspace</h1>
       <p className="mt-2 text-sm text-slate-400">Shared invites require a Laboratory / Team plan. Enterprise SSO is not configured.</p>
+      {signedIn === false && <SignInNeeded className="mt-4" what="Invites are tied to your account." />}
       <form onSubmit={invite} className="mt-4 flex gap-2">
-        <input value={email} onChange={(event) => setEmail(event.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2" placeholder="colleague@lab.org" />
-        <button className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent">Store invite</button>
+        <input value={email} onChange={(event) => setEmail(event.target.value)} disabled={signedIn === false} className="rounded-lg border border-line bg-panel px-3 py-2 disabled:opacity-60" placeholder="colleague@lab.org" />
+        <button disabled={signedIn === false} className="rounded-full bg-tide px-4 py-2 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-60">Store invite</button>
       </form>
       {message && <p className="mt-3 text-sm">{message}</p>}
     </section>

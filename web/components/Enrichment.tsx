@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { apiGet } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, SignInNeeded, useSignedIn } from "@/components/ui";
 
 type SourceInfo = { id: string; name: string; licence: string; url: string; enabled: boolean; disabled_reason: string };
 type Result = {
@@ -33,6 +33,7 @@ function show(value: unknown): React.ReactNode {
 }
 
 export function EnrichmentExplorer() {
+  const signedIn = useSignedIn();
   const session = useResearchSession();
   const [sources, setSources] = useState<SourceInfo[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -89,8 +90,9 @@ export function EnrichmentExplorer() {
     <section className="space-y-4">
       <h1 className="font-display text-3xl">Database enrichment</h1>
       <p className="max-w-3xl text-sm text-slate-400">
-        Records are copied from each database for the gene you choose. Sign in first. Only openly licensed databases are used. DepMap stays off until the operator adds its data file.
+        Records are copied from each database for the gene you choose. Only openly licensed databases are used. DepMap stays off until the operator adds its data file.
       </p>
+      {signedIn === false && <SignInNeeded what="Database enrichment needs an account." />}
       <fieldset className="grid gap-1 text-sm sm:grid-cols-2">
         {sources.map((item) => (
           <label key={item.id} className={item.enabled ? "" : "text-slate-500"}>
