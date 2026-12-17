@@ -251,6 +251,11 @@ def register_platform(app: FastAPI) -> None:
         rate_limit(request, "auth:" + user["sub"])
         return accounts.change_password(user["sub"], body.current_password, body.new_password)
 
+    @app.get("/auth/me")
+    def auth_me(request: Request) -> Dict[str, Any]:
+        user = require_user(request)
+        return {"email": user.get("email"), "verified": accounts.is_verified(user["sub"])}
+
     @app.post("/auth/logout-all")
     def auth_logout_all(request: Request) -> Dict[str, Any]:
         accounts.end_all_sessions(require_user(request)["sub"])

@@ -127,12 +127,20 @@ export function pushHistory(query: string) {
   if (!write(HISTORY_KEY, next)) memory.set(HISTORY_KEY, next);
 }
 
+export function hasToken(): boolean {
+  return typeof window !== "undefined" && Boolean(read(TOKEN_KEY));
+}
+
+export const AUTH_EVENT = "oncotarget-auth";
+
 export function saveToken(token: string) {
   memory.delete(TOKEN_KEY);
   if (!write(TOKEN_KEY, token)) memory.set(TOKEN_KEY, token);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
 export function clearToken() {
   memory.delete(TOKEN_KEY);
   remove(TOKEN_KEY);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_EVENT));
 }

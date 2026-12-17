@@ -1,10 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ManageAccount } from "@/components/Account";
 import { Card, ErrorNote, Notice, PasswordField, Spinner, TierBadge, field, plain, strong } from "@/components/ui";
 import { MoleculeViewer } from "@/components/MoleculeViewer";
-import { apiBase, apiGet, apiPost, authHeaders, saveToken } from "@/lib/api";
+import { AUTH_EVENT, apiBase, apiGet, apiPost, authHeaders, clearToken, hasToken, saveToken } from "@/lib/api";
 import { SessionBanner, useResearchSession } from "@/lib/session";
 import { Analysis, Finding, pubmedLink, scoreText } from "@/lib/types";
 
@@ -220,6 +220,54 @@ type PathwayResponse = {
   limitations?: string[];
 };
 
+const NODE_W = 200;
+const NODE_H = 34;
+const COL_GAP = 80;
+const ROW_GAP = 16;
+const MAX_COLUMNS = 5;
+
+// Places pathway nodes in columns from inputs to outputs, one box per row, so nothing overlaps.
+function layoutPathway(edges: Array<{ source: string; target: string }>) {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const edge of edges) {
+    for (const name of [edge.source, edge.target]) {
+      if (!seen.has(name)) {
+        seen.add(name);
+        names.push(name);
+      }
+    }
+  }
+  const column = new Map<string, number>(names.map((name) => [name, 0]));
+  for (let pass = 0; pass < names.length; pass += 1) {
+    let changed = false;
+    for (const edge of edges) {
+      if (edge.source === edge.target) continue;
+      const wanted = Math.min(MAX_COLUMNS - 1, (column.get(edge.source) || 0) + 1);
+      if (wanted > (column.get(edge.target) || 0)) {
+        column.set(edge.target, wanted);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  const rows = new Map<number, number>();
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const name of names) {
+    const col = column.get(name) || 0;
+    const row = rows.get(col) || 0;
+    rows.set(col, row + 1);
+    positions.set(name, { x: 20 + col * (NODE_W + COL_GAP), y: 20 + row * (NODE_H + ROW_GAP) });
+  }
+  const columns = Math.max(1, ...Array.from(column.values()).map((value) => value + 1));
+  const tallest = Math.max(1, ...Array.from(rows.values()));
+  return {
+    positions,
+    width: 40 + columns * NODE_W + (columns - 1) * COL_GAP,
+    height: 40 + tallest * NODE_H + (tallest - 1) * ROW_GAP,
+  };
+}
+
 export function PathwayExplorer() {
   const session = useResearchSession();
   const genes = (session.analysis?.target_ranking || []).map((row) => row.target).filter((gene): gene is string => Boolean(gene));
@@ -251,11 +299,8 @@ export function PathwayExplorer() {
     }
   }
 
-  const nodes = new Map<string, { x: number; y: number }>();
-  (data?.edges || []).forEach((edge, index) => {
-    if (!nodes.has(edge.source)) nodes.set(edge.source, { x: 40 + (index % 3) * 180, y: 40 + Math.floor(index / 3) * 70 });
-    if (!nodes.has(edge.target)) nodes.set(edge.target, { x: 120 + (index % 3) * 180, y: 90 + Math.floor(index / 3) * 70 });
-  });
+  const layout = layoutPathway(data?.edges || []);
+  const nodes = layout.positions;
 
   return (
     <section>
@@ -279,22 +324,44 @@ export function PathwayExplorer() {
       {data && <p className="mt-3 text-sm">{data.message}</p>}
       {data && (data.edges || []).length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-field p-3">
-          <svg width="760" height="420">
+          <svg width={layout.width} height={layout.height} role="img" aria-label="Pathway graph from Reactome, inputs on the left and outputs on the right">
+            <defs>
+              <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L8 4 L0 8 z" style={{ fill: "rgb(var(--tide))" }} />
+              </marker>
+            </defs>
             {(data.edges || []).map((edge, index) => {
               const from = nodes.get(edge.source);
               const to = nodes.get(edge.target);
-              if (!from || !to) return null;
-              return <line key={index} x1={from.x + 60} y1={from.y + 16} x2={to.x + 60} y2={to.y + 16} style={{ stroke: "rgb(var(--tide))" }} strokeWidth="1" />;
+              if (!from || !to || edge.source === edge.target) return null;
+              const forward = to.x > from.x;
+              const x1 = forward ? from.x + NODE_W : from.x;
+              const x2 = forward ? to.x : to.x;
+              const y1 = from.y + NODE_H / 2;
+              const y2 = to.y + NODE_H / 2;
+              const bend = forward ? (x2 - x1) / 2 : -40;
+              return (
+                <path
+                  key={index}
+                  d={`M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`}
+                  fill="none"
+                  strokeWidth="1.2"
+                  markerEnd="url(#arrow)"
+                  style={{ stroke: "rgb(var(--tide))", opacity: 0.7 }}
+                />
+              );
             })}
             {Array.from(nodes.entries()).map(([name, point]) => (
               <g key={name} onClick={() => setSelected(name)} className="cursor-pointer">
-                <rect x={point.x} y={point.y} width="140" height="32" rx="8" style={{ fill: "rgb(var(--panel))", stroke: "rgb(var(--iris))" }} />
-                <text x={point.x + 8} y={point.y + 20} style={{ fill: "rgb(var(--fg))" }} fontSize="10">{name.slice(0, 22)}</text>
+                <title>{name}</title>
+                <rect x={point.x} y={point.y} width={NODE_W} height={NODE_H} rx="8" style={{ fill: "rgb(var(--panel))", stroke: name === selected ? "rgb(var(--tide))" : "rgb(var(--iris))" }} />
+                <text x={point.x + 10} y={point.y + NODE_H / 2 + 4} style={{ fill: "rgb(var(--fg))" }} fontSize="11">{name.length > 30 ? `${name.slice(0, 29)}…` : name}</text>
               </g>
             ))}
           </svg>
         </div>
       )}
+      {data && (data.edges || []).length > 0 && <p className="mt-2 text-xs text-slate-400">Read left to right, from inputs to outputs. Hover a box to see its full name.</p>}
       {data && (data.edges || []).length === 0 && <p className="mt-3 text-sm text-slate-400">Reactome returned no input or output edges for this gene.</p>}
       {selected && <p className="mt-3 text-sm">Selected node: {selected}. Relationship class: curated Reactome record.</p>}
       <div className="mt-4 space-y-2 text-sm">
@@ -670,11 +737,42 @@ export function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [me, setMe] = useState<{ email: string; verified: boolean } | null>(null);
+  const [checking, setChecking] = useState(true);
   const analysis = useStoredAnalysis();
   function notify(text: string, success: boolean) {
     setOk(success);
     setMessage(text);
   }
+  // Ask the server who this browser is signed in as, so the page shows "signed in" instead of the form.
+  const refresh = useCallback(async () => {
+    if (!hasToken()) {
+      setMe(null);
+      setChecking(false);
+      return;
+    }
+    try {
+      setMe(await apiGet<{ email: string; verified: boolean }>("/auth/me"));
+    } catch (exc) {
+      const text = exc instanceof Error ? exc.message : "";
+      setMe(null);
+      if (/sign in is required/i.test(text)) {
+        clearToken();
+        setOk(false);
+        setMessage("Your sign-in has ended. Please sign in again.");
+      } else {
+        setOk(false);
+        setMessage("Could not check your sign-in just now. Check your connection and refresh.");
+      }
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+  useEffect(() => {
+    void refresh();
+    window.addEventListener(AUTH_EVENT, refresh);
+    return () => window.removeEventListener(AUTH_EVENT, refresh);
+  }, [refresh]);
   async function submit() {
     const path = mode === "register" ? "/auth/register" : "/auth/login";
     if (mode === "register" && !accepted) {
@@ -688,7 +786,7 @@ export function AccountPage() {
       const result = await apiPost<{ token: string; email: string; verification_sent?: boolean }>(path, body);
       saveToken(result.token);
       setPassword("");
-      notify(`Signed in as ${result.email}. The token is kept in this browser and sent to the API.${result.verification_sent ? " Check your email to confirm the address." : ""}`, true);
+      notify(result.verification_sent ? `Welcome, ${result.email}. Check your email to confirm the address.` : `Signed in as ${result.email}.`, true);
     } catch (exc) {
       notify(exc instanceof Error ? exc.message : "Authentication failed.", false);
     } finally {
@@ -715,52 +813,79 @@ export function AccountPage() {
       <h1 className="font-display text-3xl">Account</h1>
       <p className="mt-2 max-w-2xl text-sm text-slate-400">Sign in to save research, keep your plan and manage your data.</p>
       <div className="mt-6 grid max-w-5xl items-start gap-6 lg:grid-cols-2">
-        <Card title="Sign in or create an account" hint="New here? Fill in the form and choose Create account.">
-          <form
-            className="grid gap-4"
-            method="post"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <div className="grid grid-cols-2 gap-1 rounded-full border border-line p-1 text-sm" role="tablist" aria-label="Sign in or create an account">
-              {(["signin", "register"] as const).map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === choice}
-                  onClick={() => {
-                    setMode(choice);
-                    setPassword("");
-                    setMessage("");
-                  }}
-                  className={`rounded-full px-3 py-1.5 ${mode === choice ? "bg-tide font-semibold text-on-accent" : "text-slate-400 hover:text-fg"}`}
-                >
-                  {choice === "signin" ? "Sign in" : "Create account"}
-                </button>
-              ))}
-            </div>
-            <input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label="Email" value={email} onChange={(event) => setEmail(event.target.value)} className={field} placeholder="Email" />
-            <PasswordField
-              value={password}
-              onChange={setPassword}
-              placeholder={mode === "register" ? "Choose a password, 10+ characters" : "Password"}
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-            />
-            {mode === "register" && (
-              <label className="flex items-start gap-2 text-xs text-slate-300">
-                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
-                <span>I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
-              </label>
+        {checking ? (
+          <Card title="Checking your sign-in" hint="One moment.">
+            <Spinner />
+          </Card>
+        ) : me ? (
+          <Card title="You are signed in" hint="You do not need to sign in again on this browser.">
+            <p className="text-sm">Signed in as <strong>{me.email}</strong></p>
+            <p className={`inline-block w-fit rounded-full border px-3 py-1 text-xs ${me.verified ? "border-tide/50 bg-tide/10 text-fg" : "border-line text-slate-300"}`}>
+              {me.verified ? "Email confirmed" : "Email not confirmed yet"}
+            </p>
+            {!me.verified && <p className="text-xs text-slate-400">Use Send email confirmation under Manage account, then open the link in the email.</p>}
+            <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
+            <button
+              className={strong}
+              disabled={busy}
+              onClick={() => {
+                clearToken();
+                setPassword("");
+                notify("You have been signed out of this browser.", true);
+              }}
+            >
+              Sign out
+            </button>
+            <Notice text={message} ok={ok} />
+          </Card>
+        ) : (
+          <Card title="Sign in or create an account" hint="New here? Fill in the form and choose Create account.">
+            <form
+              className="grid gap-4"
+              method="post"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
+            >
+              <div className="grid grid-cols-2 gap-1 rounded-full border border-line p-1 text-sm" role="tablist" aria-label="Sign in or create an account">
+                {(["signin", "register"] as const).map((choice) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === choice}
+                    onClick={() => {
+                      setMode(choice);
+                      setPassword("");
+                      setMessage("");
+                    }}
+                    className={`rounded-full px-3 py-1.5 ${mode === choice ? "bg-tide font-semibold text-on-accent" : "text-slate-400 hover:text-fg"}`}
+                  >
+                    {choice === "signin" ? "Sign in" : "Create account"}
+                  </button>
+                ))}
+              </div>
+              <input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label="Email" value={email} onChange={(event) => setEmail(event.target.value)} className={field} placeholder="Email" />
+              <PasswordField
+                value={password}
+                onChange={setPassword}
+                placeholder={mode === "register" ? "Choose a password, 10+ characters" : "Password"}
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+              />
+              {mode === "register" && (
+                <label className="flex items-start gap-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
+                  <span>I accept the <a className="underline" href="/legal/terms">terms</a> and have read the <a className="underline" href="/legal/privacy">privacy notice</a>.</span>
+                </label>
             )}
             <button type="submit" disabled={busy} className={strong}>{busy ? <Spinner /> : mode === "register" ? "Create account" : "Sign in"}</button>
           </form>
           <button className={plain} disabled={busy} onClick={saveProject}>Save current research</button>
           <Notice text={message} ok={ok} />
           <a className="text-xs underline hover:text-tide" href="/account/forgot">Forgot password?</a>
-        </Card>
+          </Card>
+        )}
         <ManageAccount />
       </div>
       <p className="mt-6 text-sm"><a className="underline" href="/legal/privacy">Privacy</a> · <a className="underline" href="/legal/terms">Terms</a> · <a className="underline" href="/legal/refunds">Cancellation and refunds</a></p>
