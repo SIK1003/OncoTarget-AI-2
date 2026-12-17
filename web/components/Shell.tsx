@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { SessionChip } from "@/components/SessionChip";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const LINKS = [
@@ -63,6 +64,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="rounded-full border border-tide/50 bg-tide/10 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-tide">Early access</span>
           </p>
           <div className="flex items-center gap-4">
+            <SessionChip />
             <ThemeToggle />
             <Link href="/legal/terms" className="text-xs text-slate-400 underline hover:text-fg">Terms</Link>
           </div>
